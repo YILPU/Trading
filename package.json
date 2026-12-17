@@ -9,6 +9,7 @@
     "dev": "vite --port 5173 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5173 --strictPort",
+    "dev:red": "vite --port 5173 --strictPort --host 0.0.0.0",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "test:e2e": "playwright test"
   },

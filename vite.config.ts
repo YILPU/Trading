@@ -51,6 +51,8 @@ function velaPinetsWorker(): Plugin {
 }
 
 export default defineConfig({
+    // Ruta base. '/' en local; el flujo de GitHub Pages usa OC_BASE=/<nombre-del-repo>/ (ver docs/IPAD.md).
+    base: process.env.OC_BASE || '/',
     // macroData: M2 and exchange rates for ECONOMICS:/FX:/FX_IDC: symbols (server/macro.ts).
     plugins: [velaPinetsWorker(), macroData()],
     define: {
@@ -60,8 +62,9 @@ export default defineConfig({
         __VELA_PINETS_VERSION__: JSON.stringify(versionOf('@luxalgo/vela-pinets')),
         __MONACO_VERSION__: JSON.stringify(versionOf('monaco-editor')),
     },
-    server: { port: 5173, strictPort: true, host: '127.0.0.1' },
-    preview: { port: 5173, strictPort: true, host: '127.0.0.1' },
+    // OC_HOST=0.0.0.0 (INICIAR-IPAD.bat) abre la app a la red local para usarla desde el iPad.
+    server: { port: 5173, strictPort: true, host: process.env.OC_HOST || '127.0.0.1' },
+    preview: { port: 5173, strictPort: true, host: process.env.OC_HOST || '127.0.0.1' },
     worker: { format: 'es' },
     build: { target: 'es2022', chunkSizeWarningLimit: 12000, sourcemap: false },
 });

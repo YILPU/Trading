@@ -70,7 +70,7 @@ function loadSeries(kind: Kind, code: string): Promise<Point[]> {
     if (hit && Date.now() < hit.until) return hit.promise;
     const entry = { until: Date.now() + CLIENT_TTL, promise: Promise.resolve<Point[]>([]) };
     entry.promise = (async () => {
-        const res = await fetch(`/api/macro/${kind}/${code}`);
+        const res = await fetch(`${import.meta.env.BASE_URL}api/macro/${kind}/${code}`);
         const body = (await res.json().catch(() => ({}))) as { points?: Point[]; stale?: boolean; source?: string; error?: string };
         if (!res.ok || !Array.isArray(body.points)) throw new Error(body.error ?? `el servidor local respondió ${res.status}`);
         if (body.stale) report('stale', seriesLabel(kind, code));

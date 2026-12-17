@@ -32,6 +32,10 @@ npm run dev
 > **http://localhost:5173** (no por `127.0.0.1:5173`, que el navegador trata como otro sitio)
 > y usa **Copia de seguridad** (icono de la barra superior) para llevar tu configuración a otro equipo.
 
+## Usar en iPad
+
+El iPad no ejecuta Node.js: la app se abre en Safari, publicada en GitHub Pages o servida desde tu PC por Wi-Fi con `INICIAR-IPAD.bat`. Pasos en [docs/IPAD.md](docs/IPAD.md).
+
 ## Qué incluye
 
 - **Gráfico**: velas, Heikin Ashi, barras, línea, área, línea base y más; escala lineal, logarítmica
