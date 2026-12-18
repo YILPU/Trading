@@ -66,7 +66,10 @@ export function pickFile(accept: string, multiple = false): Promise<File[]> {
     return new Promise((resolve) => {
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = accept;
+        // En iPad / iPhone, Safari deja en gris los archivos cuya extensión no conoce (.pine)
+        // e incluso .json según cómo se descargó: allí no se filtra y la app valida al leer.
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (!isIOS) input.accept = accept;
         input.multiple = multiple;
         input.style.display = 'none';
         input.addEventListener('change', () => {
