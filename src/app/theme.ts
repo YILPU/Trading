@@ -24,27 +24,76 @@ export const BRAND = {
  *  keeps the narrower system sans so prices still fit the fixed-width price axis. */
 export const BRAND_FONT = "'Montserrat Variable', Montserrat, 'Segoe UI', system-ui, sans-serif";
 
+/** macOS dark (Sonoma/Sequoia): system font, neutral graphite surfaces, hairline separators
+ *  and the system blue accent. The chart keeps the narrower system sans for prices. */
+export const MAC_FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif";
+export const MAC = {
+    bg: '#161618',
+    surface: '#1C1C1E',
+    elev: '#2C2C2E',
+    sunken: '#121214',
+    text: '#F5F5F7',
+    muted: '#98989D',
+    faint: '#636366',
+    blue: '#0A84FF',
+    green: '#30D158',
+    red: '#FF453A',
+} as const;
+
 export function registerThemes(): void {
     registerTheme({
         id: THEME_IDS.dark,
-        label: 'Outliners oscuro',
+        label: 'Oscuro (estilo Mac)',
         theme: createTheme({
             base: 'dark',
-            accent: BRAND.green,
-            radius: 'md',
-            colors: { background: BRAND.ink, grid: '#0B1F1C', border: '#123430', up: BRAND.green, down: '#EF5350', accent: BRAND.green },
-            tokens: { font: BRAND_FONT, 'accent-bright': '#2EB5A3', 'fg-on-fill': '#FFFFFF', 'surface-elev': BRAND.ink2, 'surface-overlay': BRAND.ink2 },
+            accent: MAC.blue,
+            radius: 'lg',
+            colors: { background: MAC.bg, text: MAC.text, grid: '#1F1F22', border: '#2A2A2D', up: MAC.green, down: MAC.red, accent: MAC.blue },
+            tokens: {
+                font: MAC_FONT,
+                fg: MAC.text,
+                'fg-muted': MAC.muted,
+                'fg-faint': MAC.faint,
+                'fg-bright': '#FFFFFF',
+                surface: MAC.surface,
+                'surface-elev': MAC.elev,
+                'surface-overlay': MAC.elev,
+                'surface-sunken': MAC.sunken,
+                border: 'rgba(255, 255, 255, 0.09)',
+                'border-strong': 'rgba(255, 255, 255, 0.16)',
+                'border-soft': 'rgba(255, 255, 255, 0.06)',
+                'border-faint': 'rgba(255, 255, 255, 0.04)',
+                hover: 'rgba(255, 255, 255, 0.06)',
+                active: 'rgba(255, 255, 255, 0.10)',
+                'hover-strong': 'rgba(255, 255, 255, 0.12)',
+                focus: 'rgba(10, 132, 255, 0.65)',
+                'focus-soft': 'rgba(10, 132, 255, 0.28)',
+                'accent-bright': '#409CFF',
+                highlight: 'rgba(10, 132, 255, 0.18)',
+                'selected-bg': 'rgba(10, 132, 255, 0.24)',
+                'selected-fg': '#FFFFFF',
+                'fg-on-fill': '#FFFFFF',
+                up: MAC.green,
+                down: MAC.red,
+                profit: MAC.green,
+                loss: MAC.red,
+                danger: MAC.red,
+                scroll: 'rgba(255, 255, 255, 0.18)',
+                shadow: '0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 0.5px rgba(255, 255, 255, 0.10)',
+                'shadow-dialog': '0 24px 70px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.14)',
+                backdrop: 'rgba(0, 0, 0, 0.40)',
+            },
         }),
     });
     registerTheme({
         id: THEME_IDS.light,
-        label: 'Outliners claro',
+        label: 'Claro (estilo Mac)',
         theme: createTheme({
             base: 'light',
-            accent: BRAND.teal,
-            radius: 'md',
-            colors: { background: '#FFFFFF', grid: '#EDF3F2', border: '#D3E0DD', up: BRAND.green, down: '#E5484D', accent: BRAND.teal },
-            tokens: { font: BRAND_FONT, 'accent-bright': '#03857A', 'fg-on-fill': '#FFFFFF' },
+            accent: '#007AFF',
+            radius: 'lg',
+            colors: { background: '#FFFFFF', grid: '#F0F0F2', border: '#E3E3E6', up: '#28A745', down: '#FF3B30', accent: '#007AFF' },
+            tokens: { font: MAC_FONT, 'accent-bright': '#0A84FF', 'fg-on-fill': '#FFFFFF' },
         }),
     });
 }

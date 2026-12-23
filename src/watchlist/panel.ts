@@ -3,6 +3,7 @@ import { registerSidePanel, type WidgetContext } from '@luxalgo/vela/plugin';
 import { btn, confirmDialog, h, icon, promptDialog } from '../app/ui';
 import { demand, normalizeSymbol, parseSymbol, quoteChanged, quotes, sourceChanged, sourceStates, type Quote } from '../market/feed';
 import * as store from '../watchlist/store';
+import { tradfiNameGuess, tradfiOf, tradfiReady } from '../market/tradfi';
 
 const STALE_MS = 90_000;
 
@@ -20,8 +21,16 @@ export function symbolParts(symbol: string): { name: string; venue: string } {
     switch (p.source) {
         case 'binance':
             return { name: ticker, venue: 'Binance' };
-        case 'binance-futures':
+        case 'binance-futures': {
+            const t = tradfiOf(symbol);
+            const name = t?.label ?? tradfiNameGuess(symbol);
+            if (t || name) {
+                const base = t?.base ?? ticker.replace(/(USDT|USDC)\.P$/i, '');
+                const quote = t?.quote && t.quote !== 'USDT' ? ` · ${t.quote}` : '';
+                return { name: base, venue: `${name && name !== base ? name + ' · ' : ''}TradFi${quote}` };
+            }
             return { name: ticker.replace(/\.P$/i, ''), venue: 'Binance Perp' };
+        }
         case 'coinbase':
             return { name: ticker, venue: 'Coinbase' };
         default:
@@ -224,6 +233,9 @@ export function registerWatchlistPanel(): void {
                         ),
                     ),
                 );
+                if (store.activeList().symbols.some((s) => tradfiOf(s) || tradfiNameGuess(s))) {
+                    foot.append(h('div.oc-note', {}, icon('oc-alert'), h('span', { text: 'TradFi: contratos perpetuos de Binance que siguen al activo y cotizan 24/7, también con el mercado cerrado. No son la cotización oficial de la acción, el índice o la materia prima.' })));
+                }
                 if (store.activeList().symbols.some((s) => s.startsWith('HYPERLIQUID:xyz:'))) {
                     foot.append(h('div.oc-note', {}, icon('oc-alert'), h('span', { text: 'HIP-3: contratos perpetuos de Hyperliquid que siguen al activo; no son la cotización oficial del índice, acción o materia prima.' })));
                 }
@@ -232,6 +244,7 @@ export function registerWatchlistPanel(): void {
             const offQuote = quoteChanged.on((q) => paintQuote(q.symbol, q));
             const offWatch = store.watchChanged.on(paint);
             const offSrc = sourceChanged.on(paintFoot);
+            const offTradfi = tradfiReady.on(paint); // names of the TradFi contracts
             const staleTimer = window.setInterval(() => {
                 for (const sym of rowEls.keys()) paintQuote(sym, quotes.get(sym));
             }, 15_000);
@@ -248,6 +261,7 @@ export function registerWatchlistPanel(): void {
                     offQuote();
                     offWatch();
                     offSrc();
+                    offTradfi();
                     offMarket?.();
                     window.clearInterval(staleTimer);
                 },

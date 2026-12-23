@@ -28,6 +28,7 @@ import { onRestoreNotice, registerScriptPersistence } from './pine/scripts';
 import { registerReplay } from './replay/replay';
 import { registerStrategyTester } from './strategy/tester';
 import { registerWatchlistPanel } from './watchlist/panel';
+import { registerTradfiPanel } from './watchlist/tradfi-panel';
 import '@fontsource-variable/montserrat'; // brandbook typeface, bundled locally (OFL-1.1)
 import './styles/app.css';
 
@@ -42,6 +43,7 @@ registerIndicatorPicker();
 registerEditor();
 registerLibraryPanel();
 registerWatchlistPanel();
+registerTradfiPanel();
 registerAlerts();
 registerReplay();
 registerStrategyTester();
@@ -87,7 +89,7 @@ const ws = new VelaWorkspace('#app', {
         left: ['oc.brand', 'symbol', 'compare', 'timeframes', 'style', 'indicators', 'oc.editor', 'oc.replay', 'layout', 'undo-redo'],
         right: ['oc.status', 'actions', 'alerts', 'oc.theme', 'oc.backup', 'screenshot', 'fullscreen'],
     },
-    sidebar: { top: ['oc.watchlist', 'oc.alerts', 'oc.library', 'oc.tester', '|', 'objects', 'dataWindow'] },
+    sidebar: { top: ['oc.watchlist', 'oc.tradfi', 'oc.alerts', 'oc.library', 'oc.tester', '|', 'objects', 'dataWindow'] },
     persist: WORKSPACE_KEY,
 });
 setWorkspace(ws);

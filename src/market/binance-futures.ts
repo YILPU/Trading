@@ -7,7 +7,11 @@
 // klines from the new path. Spot tickers, timeframes without a native kline stream, and a
 // silent new path all go to the provider's own subscribe, including its polling fallback.
 // Only the public DataProvider interface is used.
-import type { DataProvider, OHLCV } from '@luxalgo/vela';
+import type { DataProvider, OHLCV, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
+import { loadTradfi, searchText, tradfiOf, type TradfiGroup } from './tradfi';
+
+/** TradFi group → the symbol picker's tab (Acciones, ETF, Materias primas, Forex). */
+const PICKER_TYPE: Record<TradfiGroup, string> = { commodities: 'commodity', etf: 'etf', us: 'stock', asia: 'stock', fx: 'forex', preipo: 'stock' };
 
 type Unsubscribe = () => void;
 type SubscribeOpts = Parameters<NonNullable<DataProvider['subscribe']>>[3];
@@ -83,10 +87,37 @@ function streamPerpetual(provider: DataProvider, ticker: string, tf: string, int
     };
 }
 
-/** Wrap the Binance provider so perpetuals stream from the current futures market path. */
+/** The provider's own futures exchangeInfo request (shared, cached), when it has one. */
+function sharedFuturesInfo(provider: DataProvider): (() => Promise<unknown>) | undefined {
+    const fn = (provider as unknown as { futuresExchangeInfo?: () => Promise<unknown> }).futuresExchangeInfo;
+    return typeof fn === 'function' ? () => fn.call(provider) : undefined;
+}
+
+/** Wrap the Binance provider so perpetuals stream from the current futures market path, and so
+ *  the TradFi perpetuals (`TRADIFI_PERPETUAL`, see tradfi.ts) appear in the symbol search. */
 export function withFuturesStream<T extends DataProvider>(provider: T): T {
     return new Proxy(provider, {
         get(target, prop, receiver) {
+            if (prop === 'listSymbols' && typeof target.listSymbols === 'function') {
+                return async (): Promise<SymbolDescriptor[]> => {
+                    const [own, tradfi] = await Promise.all([
+                        target.listSymbols!(),
+                        loadTradfi(sharedFuturesInfo(target)).catch(() => []),
+                    ]);
+                    const seen = new Set(own.map((d) => d.ticker));
+                    const extra = tradfi.filter((m) => !seen.has(m.ticker)).map((m) => ({ ticker: m.ticker, description: searchText(m), type: PICKER_TYPE[m.group] }) as SymbolDescriptor);
+                    return [...own, ...extra];
+                };
+            }
+            if (prop === 'getSymbolInfo' && typeof target.getSymbolInfo === 'function') {
+                return async (ticker: string): Promise<SymbolInfo | undefined> => {
+                    const info = await target.getSymbolInfo!(ticker);
+                    if (!info || !/\.P$/i.test(ticker.trim())) return info;
+                    await loadTradfi(sharedFuturesInfo(target)).catch(() => []);
+                    const m = tradfiOf(ticker);
+                    return m ? { ...info, description: `${m.label} · TradFi perpetuo (${m.quote})` } : info;
+                };
+            }
             if (prop === 'subscribe' && typeof target.subscribe === 'function') {
                 return (ticker: string, tf: string, onBar: (bar: OHLCV) => void, opts?: SubscribeOpts): Unsubscribe => {
                     const interval = INTERVAL[tf.trim()];

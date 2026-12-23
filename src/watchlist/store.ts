@@ -1,6 +1,7 @@
 // Watchlists: several named lists of symbols, starred favorites and the sort order.
 import { Emitter, load, save, uid } from '../app/storage';
 import { normalizeSymbol } from '../market/feed';
+import { tradfiNameGuess, tradfiOf } from '../market/tradfi';
 
 export interface WatchList {
     id: string;
@@ -15,6 +16,8 @@ interface State {
     activeId: string;
     favorites: string[];
     sort: SortMode;
+    /** The Binance TradFi list was offered once (kept even if the user deletes it). */
+    tradfiSeeded?: boolean;
 }
 
 const CRYPTO = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'HYPEUSDT', 'ZECUSDT', 'DOGEUSDT', 'LINKUSDT', 'AVAXUSDT', 'ADAUSDT', 'TRXUSDT', 'SUIUSDT', 'BCHUSDT', 'DOTUSDT', 'LTCUSDT', 'NEARUSDT', 'AAVEUSDT', 'PEPEUSDT', 'ENAUSDT'].map((t) => `BINANCE:${t}`);
@@ -34,12 +37,17 @@ export const TRADITIONAL: Array<{ symbol: string; label: string }> = [
     { symbol: 'HYPERLIQUID:xyz:MSTR', label: 'Strategy (MSTR)' },
 ];
 
+/** Binance TradFi perpetuals (`TRADIFI_PERPETUAL`): metals, energy, indices and big US stocks. */
+export const TRADFI_LIST = { id: 'binance-tradfi', name: 'TradFi · Binance', symbols: ['XAU', 'XAG', 'CL', 'NATGAS', 'SPY', 'QQQ', 'NVDA', 'TSLA', 'AAPL', 'MSFT', 'META', 'MSTR', 'COIN'].map((b) => `BINANCE:${b}USDT.P`) };
+
 const DEFAULTS = (): State => ({
     lists: [
         { id: 'crypto', name: 'Cripto principal', symbols: CRYPTO },
         { id: 'perps', name: 'Perpetuos', symbols: ['BINANCE:BTCUSDT.P', 'BINANCE:ETHUSDT.P', 'BINANCE:SOLUSDT.P', 'HYPERLIQUID:BTC', 'HYPERLIQUID:ETH', 'HYPERLIQUID:HYPE', 'COINBASE:BTC-USD', 'COINBASE:ETH-USD'] },
+        { ...TRADFI_LIST, symbols: [...TRADFI_LIST.symbols] },
         { id: 'tradfi', name: 'Mercados tradicionales (HIP-3)', symbols: TRADITIONAL.map((t) => t.symbol) },
     ],
+    tradfiSeeded: true,
     activeId: 'crypto',
     favorites: ['BINANCE:BTCUSDT', 'BINANCE:ETHUSDT', 'BINANCE:SOLUSDT'],
     sort: 'manual',
@@ -54,6 +62,12 @@ function get(): State {
         state = s && Array.isArray(s.lists) && s.lists.length ? s : DEFAULTS();
         state.favorites ??= [];
         state.sort ??= 'manual';
+        if (!state.tradfiSeeded) {
+            // Saved from a version without the TradFi list: offer it once, right after the first list.
+            if (!state.lists.some((l) => l.id === TRADFI_LIST.id)) state.lists.splice(1, 0, { ...TRADFI_LIST, symbols: [...TRADFI_LIST.symbols] });
+            state.tradfiSeeded = true;
+            save('watchlists', state);
+        }
         if (!state.lists.some((l) => l.id === state!.activeId)) state.activeId = state.lists[0]!.id;
     }
     return state;
@@ -68,7 +82,8 @@ export const lists = (): WatchList[] => get().lists;
 export const activeList = (): WatchList => get().lists.find((l) => l.id === get().activeId) ?? get().lists[0]!;
 export const sortMode = (): SortMode => get().sort;
 export const favorites = (): Set<string> => new Set(get().favorites);
-export const labelOf = (symbol: string): string | undefined => TRADITIONAL.find((t) => t.symbol === symbol)?.label;
+export const labelOf = (symbol: string): string | undefined =>
+    TRADITIONAL.find((t) => t.symbol === symbol)?.label ?? tradfiOf(symbol)?.label ?? tradfiNameGuess(symbol);
 
 /** Every symbol in any list plus favorites (what the feed must stream). */
 export function allSymbols(): string[] {
@@ -148,7 +163,7 @@ export const exportWatchlists = (): State => JSON.parse(JSON.stringify(get())) a
 export function importWatchlists(raw: unknown): boolean {
     const s = raw as State | null;
     if (!s || !Array.isArray(s.lists) || !s.lists.every((l) => l && typeof l.name === 'string' && Array.isArray(l.symbols))) return false;
-    state = { lists: s.lists, activeId: s.activeId, favorites: Array.isArray(s.favorites) ? s.favorites : [], sort: s.sort ?? 'manual' };
+    state = { lists: s.lists, activeId: s.activeId, favorites: Array.isArray(s.favorites) ? s.favorites : [], sort: s.sort ?? 'manual', tradfiSeeded: s.tradfiSeeded ?? true };
     commit();
     return true;
 }
