@@ -1304,3 +1304,13 @@ html[data-oc-theme='dark'] ::-webkit-scrollbar-track {
 html[data-oc-theme='dark'] .vela-watermark {
     opacity: 0.08;
 }
+/* Windows/Chromium: keep the category strip clean (no scrollbar) and the status on one line. */
+html[data-oc-theme] .oc-seg {
+    scrollbar-width: none;
+}
+html[data-oc-theme] .oc-seg::-webkit-scrollbar {
+    display: none;
+}
+[data-action-id='oc.status'].oc-status {
+    white-space: nowrap;
+}
