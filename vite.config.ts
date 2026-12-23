@@ -50,13 +50,29 @@ function velaPinetsWorker(): Plugin {
     };
 }
 
+/** One id per build (commit + time): the app compares it with /version.json to know a newer
+ *  version was published (src/app/updater.ts). */
+const BUILD_ID = `${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)}-${Date.now().toString(36)}`;
+
+/** Writes version.json next to index.html in the build. */
+function buildVersion(): Plugin {
+    return {
+        name: 'oc-build-version',
+        apply: 'build',
+        generateBundle() {
+            this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID, at: new Date().toISOString() }) });
+        },
+    };
+}
+
 export default defineConfig({
     // Ruta base. '/' en local; el flujo de GitHub Pages usa OC_BASE=/<nombre-del-repo>/ (ver docs/IPAD.md).
     base: process.env.OC_BASE || '/',
     // macroData: M2 and exchange rates for ECONOMICS:/FX:/FX_IDC: symbols (server/macro.ts).
-    plugins: [velaPinetsWorker(), macroData()],
+    plugins: [velaPinetsWorker(), macroData(), buildVersion()],
     define: {
         __APP_VERSION__: JSON.stringify(readVersion('./package.json')),
+        __BUILD_ID__: JSON.stringify(BUILD_ID),
         __PINETS_VERSION__: JSON.stringify(versionOf('pinets')),
         __VELA_VERSION__: JSON.stringify(versionOf('@luxalgo/vela')),
         __VELA_PINETS_VERSION__: JSON.stringify(versionOf('@luxalgo/vela-pinets')),

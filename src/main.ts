@@ -14,6 +14,7 @@ import { ES_EXTRA } from './app/locale-es-extra';
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
 import { setWorkspace } from './app/app';
 import { registerBackup } from './app/backup';
+import { startUpdater } from './app/updater';
 import { registerAppIcons } from './app/icons';
 import { registerStatus } from './app/status';
 import { WORKSPACE_KEY } from './app/storage';
@@ -99,3 +100,4 @@ if (bootNotice) ws.toast(bootNotice.message, bootNotice.kind, 6000);
 void ws.chart.ready().then(() => document.getElementById('oc-splash')?.remove());
 
 (window as unknown as { __ws: VelaWorkspace }).__ws = ws;
+startUpdater();
