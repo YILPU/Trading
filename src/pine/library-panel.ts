@@ -120,7 +120,10 @@ export function registerLibraryPanel(): void {
             }
 
             function paint(): void {
-                const items = lib.scripts().filter((s) => {
+                // Favorites first (imported packs arrive starred), then the rest in their saved order.
+                const all = lib.scripts();
+                const ordered = [...all.filter((s) => s.favorite), ...all.filter((s) => !s.favorite)];
+                const items = ordered.filter((s) => {
                     if (onlyFav && !s.favorite) return false;
                     if (category && s.category !== category) return false;
                     if (query && !`${s.name} ${s.description} ${s.category}`.toLowerCase().includes(query)) return false;
