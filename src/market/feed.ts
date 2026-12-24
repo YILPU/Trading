@@ -3,6 +3,7 @@
 // Coinbase Exchange (WebSocket ticker channel) and Hyperliquid (REST `metaAndAssetCtxs`
 // polling, one request per dex in use). Each source reconnects with exponential backoff.
 import { Emitter } from '../app/storage';
+import { bingxPair, bingxTickers } from './bingx';
 
 export interface Quote {
     symbol: string;
@@ -12,13 +13,13 @@ export interface Quote {
     time: number;
 }
 
-export type SourceId = 'binance' | 'binance-futures' | 'coinbase' | 'hyperliquid';
+export type SourceId = 'binance' | 'binance-futures' | 'coinbase' | 'hyperliquid' | 'bingx';
 export type SourceState = 'idle' | 'connecting' | 'live' | 'error';
 
 export const quotes = new Map<string, Quote>();
 export const quoteChanged = new Emitter<Quote>();
 export const sourceChanged = new Emitter<void>();
-const states: Record<SourceId, SourceState> = { binance: 'idle', 'binance-futures': 'idle', coinbase: 'idle', hyperliquid: 'idle' };
+const states: Record<SourceId, SourceState> = { binance: 'idle', 'binance-futures': 'idle', coinbase: 'idle', hyperliquid: 'idle', bingx: 'idle' };
 export const sourceStates = (): Readonly<Record<SourceId, SourceState>> => states;
 
 function setState(id: SourceId, s: SourceState): void {
@@ -53,6 +54,7 @@ export function parseSymbol(symbol: string): Parsed | null {
         return ticker.toUpperCase().endsWith('.P') ? { source: 'binance-futures', key: ticker.slice(0, -2).toLowerCase() } : { source: 'binance', key: ticker.toLowerCase() };
     }
     if (provider === 'coinbase') return { source: 'coinbase', key: ticker.toUpperCase() };
+    if (provider === 'bingx') return { source: 'bingx', key: bingxPair(ticker) };
     if (provider === 'hyperliquid') {
         if (ticker.includes('/')) return null; // spot pairs: not polled
         const dex = ticker.includes(':') ? ticker.split(':')[0]! : '';
@@ -270,6 +272,48 @@ class HyperliquidSource {
     }
 }
 
+/** BingX perpetuals: one REST request returns every 24 h ticker; polled every 5 s while needed. */
+class BingxSource {
+    private wanted = new Map<string, string[]>(); // BTC-USDT → symbols
+    private timer: number | undefined;
+    private failures = 0;
+
+    setSymbols(pairs: Array<[string, string]>): void {
+        const next = new Map<string, string[]>();
+        for (const [key, sym] of pairs) next.set(key, [...(next.get(key) ?? []), sym]);
+        this.wanted = next;
+        if (next.size === 0) {
+            if (this.timer !== undefined) window.clearTimeout(this.timer);
+            this.timer = undefined;
+            setState('bingx', 'idle');
+        } else if (this.timer === undefined) {
+            setState('bingx', 'connecting');
+            void this.poll();
+        }
+    }
+
+    private async poll(): Promise<void> {
+        this.timer = -1;
+        try {
+            for (const t of await bingxTickers()) {
+                const symbols = this.wanted.get(t.symbol);
+                if (symbols) for (const s of symbols) publish(s, Number(t.lastPrice), parseFloat(t.priceChangePercent));
+            }
+            this.failures = 0;
+            setState('bingx', 'live');
+        } catch {
+            this.failures++;
+            setState('bingx', 'error');
+        }
+        if (this.wanted.size === 0) {
+            this.timer = undefined;
+            return;
+        }
+        const delay = this.failures ? Math.min(60_000, 5000 * 2 ** this.failures) : 5000;
+        this.timer = window.setTimeout(() => void this.poll(), delay);
+    }
+}
+
 const spotSnapshot = (keys: string[]): string[] => {
     const query = `ticker/24hr?type=MINI&symbols=${encodeURIComponent(JSON.stringify(keys.map((k) => k.toUpperCase())))}`;
     return ['https://api.binance.com/api/v3/', 'https://data-api.binance.vision/api/v3/', 'https://api.binance.us/api/v3/'].map((base) => base + query);
@@ -280,6 +324,7 @@ const binance = new BinanceSource('binance', ['wss://stream.binance.com:9443/ws'
 const binanceFutures = new BinanceSource('binance-futures', ['wss://fstream.binance.com/market/ws'], () => ['https://fapi.binance.com/fapi/v1/ticker/24hr']);
 const coinbase = new CoinbaseSource('coinbase', ['wss://ws-feed.exchange.coinbase.com']);
 const hyperliquid = new HyperliquidSource();
+const bingx = new BingxSource();
 
 const demands = new Map<string, Set<string>>(); // consumer → symbols
 
@@ -292,18 +337,21 @@ export function demand(consumer: string, symbols: Iterable<string>): void {
     const bf: Array<[string, string]> = [];
     const cb: Array<[string, string]> = [];
     const hl: Array<[string, string, string]> = [];
+    const bx: Array<[string, string]> = [];
     for (const sym of all) {
         const p = parseSymbol(sym);
         if (!p) continue;
         if (p.source === 'binance') b.push([p.key, sym]);
         else if (p.source === 'binance-futures') bf.push([p.key, sym]);
         else if (p.source === 'coinbase') cb.push([p.key, sym]);
+        else if (p.source === 'bingx') bx.push([p.key, sym]);
         else hl.push([p.dex ?? '', p.key, sym]);
     }
     binance.setSymbols(b);
     binanceFutures.setSymbols(bf);
     coinbase.setSymbols(cb);
     hyperliquid.setSymbols(hl);
+    bingx.setSymbols(bx);
 }
 
 /** Feed a quote from the chart's own live bars (the chart symbol is always fresh). */

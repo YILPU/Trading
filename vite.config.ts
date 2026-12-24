@@ -79,8 +79,8 @@ export default defineConfig({
         __MONACO_VERSION__: JSON.stringify(versionOf('monaco-editor')),
     },
     // OC_HOST=0.0.0.0 (INICIAR-IPAD.bat) abre la app a la red local para usarla desde el iPad.
-    server: { port: 5173, strictPort: true, host: process.env.OC_HOST || '127.0.0.1' },
-    preview: { port: 5173, strictPort: true, host: process.env.OC_HOST || '127.0.0.1' },
+    server: { port: 5173, strictPort: true, host: process.env.OC_HOST || '127.0.0.1', proxy: { '/api/bingx/openApi/swap/': { target: 'https://open-api.bingx.com', changeOrigin: true, rewrite: (p: string) => p.replace(/^\/api\/bingx/, '') } } },
+    preview: { port: 5173, strictPort: true, host: process.env.OC_HOST || '127.0.0.1', proxy: { '/api/bingx/openApi/swap/': { target: 'https://open-api.bingx.com', changeOrigin: true, rewrite: (p: string) => p.replace(/^\/api\/bingx/, '') } } },
     worker: { format: 'es' },
     build: { target: 'es2022', chunkSizeWarningLimit: 12000, sourcemap: false },
 });

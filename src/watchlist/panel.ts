@@ -33,6 +33,8 @@ export function symbolParts(symbol: string): { name: string; venue: string } {
         }
         case 'coinbase':
             return { name: ticker, venue: 'Coinbase' };
+        case 'bingx':
+            return { name: ticker.replace(/\.P$/i, ''), venue: 'BingX Perp' };
         default:
             return p.dex ? { name: label ?? ticker.split(':')[1] ?? ticker, venue: `Hyperliquid HIP-3 · ${ticker}` } : { name: ticker, venue: 'Hyperliquid Perp' };
     }
@@ -47,7 +49,7 @@ let index: Suggestion[] | null = null;
 function symbolIndex(ctx: WidgetContext): Suggestion[] {
     if (index && index.length) return index;
     const out: Suggestion[] = [];
-    for (const [provider, prefix] of [['binance', 'BINANCE'], ['coinbase', 'COINBASE'], ['hyperliquid', 'HYPERLIQUID']] as const) {
+    for (const [provider, prefix] of [['binance', 'BINANCE'], ['bingx', 'BINGX'], ['coinbase', 'COINBASE'], ['hyperliquid', 'HYPERLIQUID']] as const) {
         for (const d of ctx.chart.data.symbols(provider)) out.push({ symbol: `${prefix}:${d.ticker}`, text: `${d.ticker} ${d.description ?? ''} ${prefix}`.toLowerCase() });
     }
     index = out;
@@ -228,8 +230,8 @@ export function registerWatchlistPanel(): void {
                     h(
                         'div.oc-sources',
                         {},
-                        ...(['binance', 'binance-futures', 'coinbase', 'hyperliquid'] as const).map((id) =>
-                            h(`span.oc-src.${st[id]}`, { title: `${id}: ${label[st[id]]}` }, h('span.oc-dot'), h('span', { text: { binance: 'Binance', 'binance-futures': 'Binance Perp', coinbase: 'Coinbase', hyperliquid: 'Hyperliquid' }[id] })),
+                        ...(['binance', 'binance-futures', 'bingx', 'coinbase', 'hyperliquid'] as const).map((id) =>
+                            h(`span.oc-src.${st[id]}`, { title: `${id}: ${label[st[id]]}` }, h('span.oc-dot'), h('span', { text: { binance: 'Binance', 'binance-futures': 'Binance Perp', bingx: 'BingX', coinbase: 'Coinbase', hyperliquid: 'Hyperliquid' }[id] })),
                         ),
                     ),
                 );

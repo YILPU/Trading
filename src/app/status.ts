@@ -10,6 +10,7 @@ const PROVIDER: Record<string, string> = {
     binance: 'Binance',
     coinbase: 'Coinbase',
     hyperliquid: 'Hyperliquid',
+    bingx: 'BingX',
     economics: 'Datos macro',
     fx: 'Divisas',
     fx_idc: 'Divisas',

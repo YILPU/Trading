@@ -18,6 +18,8 @@ interface State {
     sort: SortMode;
     /** The Binance TradFi list was offered once (kept even if the user deletes it). */
     tradfiSeeded?: boolean;
+    /** The BingX list was offered once (kept even if the user deletes it). */
+    bingxSeeded?: boolean;
 }
 
 const CRYPTO = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'HYPEUSDT', 'ZECUSDT', 'DOGEUSDT', 'LINKUSDT', 'AVAXUSDT', 'ADAUSDT', 'TRXUSDT', 'SUIUSDT', 'BCHUSDT', 'DOTUSDT', 'LTCUSDT', 'NEARUSDT', 'AAVEUSDT', 'PEPEUSDT', 'ENAUSDT'].map((t) => `BINANCE:${t}`);
@@ -40,14 +42,19 @@ export const TRADITIONAL: Array<{ symbol: string; label: string }> = [
 /** Binance TradFi perpetuals (`TRADIFI_PERPETUAL`): metals, energy, indices and big US stocks. */
 export const TRADFI_LIST = { id: 'binance-tradfi', name: 'TradFi · Binance', symbols: ['XAU', 'XAG', 'CL', 'NATGAS', 'SPY', 'QQQ', 'NVDA', 'TSLA', 'AAPL', 'MSFT', 'META', 'MSTR', 'COIN'].map((b) => `BINANCE:${b}USDT.P`) };
 
+/** BingX USDT-M perpetuals. */
+export const BINGX_LIST = { id: 'bingx-perps', name: 'BingX · Perpetuos', symbols: ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'SUI', 'LINK', 'AVAX', 'ADA'].map((b) => `BINGX:${b}USDT.P`) };
+
 const DEFAULTS = (): State => ({
     lists: [
         { id: 'crypto', name: 'Cripto principal', symbols: CRYPTO },
         { id: 'perps', name: 'Perpetuos', symbols: ['BINANCE:BTCUSDT.P', 'BINANCE:ETHUSDT.P', 'BINANCE:SOLUSDT.P', 'HYPERLIQUID:BTC', 'HYPERLIQUID:ETH', 'HYPERLIQUID:HYPE', 'COINBASE:BTC-USD', 'COINBASE:ETH-USD'] },
         { ...TRADFI_LIST, symbols: [...TRADFI_LIST.symbols] },
+        { ...BINGX_LIST, symbols: [...BINGX_LIST.symbols] },
         { id: 'tradfi', name: 'Mercados tradicionales (HIP-3)', symbols: TRADITIONAL.map((t) => t.symbol) },
     ],
     tradfiSeeded: true,
+    bingxSeeded: true,
     activeId: 'crypto',
     favorites: ['BINANCE:BTCUSDT', 'BINANCE:ETHUSDT', 'BINANCE:SOLUSDT'],
     sort: 'manual',
@@ -66,6 +73,12 @@ function get(): State {
             // Saved from a version without the TradFi list: offer it once, right after the first list.
             if (!state.lists.some((l) => l.id === TRADFI_LIST.id)) state.lists.splice(1, 0, { ...TRADFI_LIST, symbols: [...TRADFI_LIST.symbols] });
             state.tradfiSeeded = true;
+            save('watchlists', state);
+        }
+        if (!state.bingxSeeded) {
+            // Saved from a version without BingX: offer its list once, at the end.
+            if (!state.lists.some((l) => l.id === BINGX_LIST.id)) state.lists.push({ ...BINGX_LIST, symbols: [...BINGX_LIST.symbols] });
+            state.bingxSeeded = true;
             save('watchlists', state);
         }
         if (!state.lists.some((l) => l.id === state!.activeId)) state.activeId = state.lists[0]!.id;
@@ -163,7 +176,7 @@ export const exportWatchlists = (): State => JSON.parse(JSON.stringify(get())) a
 export function importWatchlists(raw: unknown): boolean {
     const s = raw as State | null;
     if (!s || !Array.isArray(s.lists) || !s.lists.every((l) => l && typeof l.name === 'string' && Array.isArray(l.symbols))) return false;
-    state = { lists: s.lists, activeId: s.activeId, favorites: Array.isArray(s.favorites) ? s.favorites : [], sort: s.sort ?? 'manual', tradfiSeeded: s.tradfiSeeded ?? true };
+    state = { lists: s.lists, activeId: s.activeId, favorites: Array.isArray(s.favorites) ? s.favorites : [], sort: s.sort ?? 'manual', tradfiSeeded: s.tradfiSeeded ?? true, bingxSeeded: s.bingxSeeded ?? true };
     commit();
     return true;
 }

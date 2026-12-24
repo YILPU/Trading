@@ -6,6 +6,7 @@ import { HyperliquidProvider } from '@luxalgo/vela/providers/hyperliquid';
 import { withThreeDay } from './market/three-day';
 import { withFuturesStream } from './market/binance-futures';
 import { MacroProvider } from './market/macro';
+import { BingXProvider } from './market/bingx';
 import { APP_FORMATTERS } from './app/number-format';
 import { registerHistoryAutoload } from './market/history';
 import { registerLocale } from '@luxalgo/vela/plugin';
@@ -73,6 +74,7 @@ const ws = new VelaWorkspace('#app', {
         binance: () => withThreeDay(withFuturesStream(new BinanceProvider())),
         coinbase: () => withThreeDay(new CoinbaseProvider()),
         hyperliquid: () => withThreeDay(new HyperliquidProvider()),
+        bingx: () => new BingXProvider(),
         // Official M2 and exchange-rate series, as in TradingView's ECONOMICS:/FX:/FX_IDC:
         // symbols, downloaded by the local server (server/macro.ts).
         economics: () => new MacroProvider('economics'),
