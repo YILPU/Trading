@@ -73,11 +73,16 @@ export function toWorkerMessage(message: unknown): unknown {
     return message;
 }
 
+/** Open interest (`BTCUSDT.P_OI`, src/market/open-interest.ts) is served by the Binance
+ *  provider, but PineTS hands over the symbol without its exchange and no symbol index lists
+ *  it, so the request would resolve nowhere: give it back its `BINANCE:` prefix. */
+const withOiExchange = (symbol: string): string => (/^[A-Za-z0-9]+\.P_OI$/i.test(symbol) ? `BINANCE:${symbol}` : symbol);
+
 /** A message from the worker, before the engine reads it. */
 export function fromWorkerMessage(message: unknown): unknown {
     const m = message as Message;
     if (!m || typeof m !== 'object') return message;
-    if ((m.kind === 'fetchSeries' || m.kind === 'fetchFootprints') && typeof m.symbol === 'string') return { ...m, symbol: fromWorker(m.symbol) };
+    if ((m.kind === 'fetchSeries' || m.kind === 'fetchFootprints') && typeof m.symbol === 'string') return { ...m, symbol: withOiExchange(fromWorker(m.symbol)) };
     // The settings dialog shows input defaults as written in the script. The prepared script's
     // opaque token keeps the worker form: it goes back to the worker on every run.
     if (m.kind === 'prepared' && m.prepared && typeof m.prepared === 'object') {
