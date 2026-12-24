@@ -9,6 +9,7 @@
 // Only the public DataProvider interface is used.
 import type { DataProvider, OHLCV, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import { loadTradfi, searchText, tradfiOf, type TradfiGroup } from './tradfi';
+import { isOpenInterestTicker, openInterestBars, subscribeOpenInterest } from './open-interest';
 
 /** TradFi group → the symbol picker's tab (Acciones, ETF, Materias primas, Forex). */
 const PICKER_TYPE: Record<TradfiGroup, string> = { commodities: 'commodity', etf: 'etf', us: 'stock', asia: 'stock', fx: 'forex', preipo: 'stock' };
@@ -98,6 +99,17 @@ function sharedFuturesInfo(provider: DataProvider): (() => Promise<unknown>) | u
 export function withFuturesStream<T extends DataProvider>(provider: T): T {
     return new Proxy(provider, {
         get(target, prop, receiver) {
+            // Open interest (`BTCUSDT.P_OI`, src/market/open-interest.ts): served here, not by Binance klines.
+            if (prop === 'getBars' && typeof target.getBars === 'function') {
+                return (ticker: string, tf: string, range: Parameters<DataProvider['getBars']>[2]): Promise<OHLCV[]> =>
+                    isOpenInterestTicker(ticker) ? openInterestBars(ticker, tf, range) : target.getBars(ticker, tf, range);
+            }
+            if (prop === 'getBarsProgressive' && typeof target.getBarsProgressive === 'function') {
+                return (ticker: string, tf: string, range: Parameters<DataProvider['getBars']>[2], onBatch: (bars: OHLCV[]) => void, opts?: { signal?: AbortSignal }): Promise<OHLCV[]> => {
+                    if (!isOpenInterestTicker(ticker)) return target.getBarsProgressive!(ticker, tf, range, onBatch, opts);
+                    return openInterestBars(ticker, tf, range).then((bars) => (onBatch(bars), bars));
+                };
+            }
             if (prop === 'listSymbols' && typeof target.listSymbols === 'function') {
                 return async (): Promise<SymbolDescriptor[]> => {
                     const [own, tradfi] = await Promise.all([
@@ -111,6 +123,10 @@ export function withFuturesStream<T extends DataProvider>(provider: T): T {
             }
             if (prop === 'getSymbolInfo' && typeof target.getSymbolInfo === 'function') {
                 return async (ticker: string): Promise<SymbolInfo | undefined> => {
+                    if (isOpenInterestTicker(ticker)) {
+                        const base = ticker.trim().toUpperCase().replace(/\.P_OI$/, '');
+                        return { ticker, tickerid: `BINANCE:${ticker}`, prefix: 'BINANCE', description: `Interés abierto · ${base} perpetuo`, type: 'futures', mintick: 0.001, pricescale: 1000, timezone: 'Etc/UTC', session: '24x7' } as SymbolInfo;
+                    }
                     const info = await target.getSymbolInfo!(ticker);
                     if (!info || !/\.P$/i.test(ticker.trim())) return info;
                     await loadTradfi(sharedFuturesInfo(target)).catch(() => []);
@@ -120,6 +136,7 @@ export function withFuturesStream<T extends DataProvider>(provider: T): T {
             }
             if (prop === 'subscribe' && typeof target.subscribe === 'function') {
                 return (ticker: string, tf: string, onBar: (bar: OHLCV) => void, opts?: SubscribeOpts): Unsubscribe => {
+                    if (isOpenInterestTicker(ticker)) return subscribeOpenInterest(ticker, tf, onBar);
                     const interval = INTERVAL[tf.trim()];
                     if (!/\.P$/i.test(ticker.trim()) || !interval || typeof WebSocket === 'undefined') return target.subscribe!(ticker, tf, onBar, opts);
                     return streamPerpetual(target, ticker, tf, interval, onBar, opts);
