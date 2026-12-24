@@ -1363,3 +1363,136 @@ html[data-oc-theme='light'] .oc-update {
     color: inherit;
     opacity: 0.7;
 }
+
+/* ══ Escáner RSI PRO+ X (panel) ══════════════════════════════════════════════════════ */
+.oc-scan-nums {
+    gap: 8px;
+}
+.oc-scan-field {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    color: var(--vela-fg-muted, #98989d);
+    font-size: 11.5px;
+}
+.oc-input.oc-scan-num {
+    width: 64px;
+    flex: none;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.oc-scan-go {
+    flex: none;
+    gap: 6px;
+    padding: 6px 14px;
+}
+.oc-scan-auto {
+    flex: 1;
+    font-size: 11.5px;
+    color: var(--vela-fg-muted, #98989d);
+}
+.oc-scan-adv {
+    border-radius: 8px;
+    background: var(--vela-hover, rgba(127, 127, 127, 0.08));
+    font-size: 11.5px;
+}
+.oc-scan-adv summary {
+    padding: 6px 10px;
+    color: var(--vela-fg-muted, #98989d);
+    cursor: pointer;
+}
+.oc-scan-adv-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 10px 10px;
+}
+.oc-scan-progress {
+    height: 2px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: transparent;
+}
+.oc-scan.scanning .oc-scan-progress {
+    background: var(--vela-hover, rgba(127, 127, 127, 0.15));
+}
+.oc-scan-bar {
+    width: 0;
+    height: 100%;
+    background: var(--vela-accent, #0a84ff);
+    transition: width 0.2s ease;
+}
+.oc-scan-status {
+    padding: 0 4px;
+    color: var(--vela-fg-faint, #636366);
+    font-size: 11px;
+}
+.oc-scan-rows {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+.oc-scan-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto 56px;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+.oc-scan-row:hover {
+    background: var(--vela-hover, rgba(255, 255, 255, 0.06));
+}
+.oc-scan-row.active {
+    background: var(--vela-selected-bg, rgba(10, 132, 255, 0.24));
+}
+.oc-scan-row .oc-chg {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.oc-scan-badge {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+.oc-scan-badge.buy {
+    background: color-mix(in srgb, var(--vela-up, #30d158) 20%, transparent);
+    color: var(--vela-up, #30d158);
+}
+.oc-scan-badge.sell {
+    background: color-mix(in srgb, var(--vela-down, #ff453a) 20%, transparent);
+    color: var(--vela-down, #ff453a);
+}
+.oc-scan-badge.info {
+    background: var(--vela-hover, rgba(127, 127, 127, 0.12));
+    color: var(--vela-fg-muted, #98989d);
+}
+.oc-scan-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-variant-numeric: tabular-nums;
+}
+.oc-scan-meta small {
+    color: var(--vela-fg-muted, #98989d);
+    font-size: 10.5px;
+    white-space: nowrap;
+}
+.oc-scan-sig {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+.oc-scan-sig small {
+    color: var(--vela-fg-faint, #636366);
+    font-size: 10px;
+    white-space: nowrap;
+}
