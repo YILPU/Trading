@@ -1304,6 +1304,11 @@ html[data-oc-theme='dark'] ::-webkit-scrollbar-track {
 html[data-oc-theme='dark'] .vela-watermark {
     opacity: 0.08;
 }
+/* Vela paints the watermark OVER the candles (z-index 1), which washes them out when zoomed in.
+   Keep it underneath: it shows only where nothing else is drawn. */
+.vela-watermark {
+    z-index: 0 !important;
+}
 /* Windows/Chromium: keep the category strip clean (no scrollbar) and the status on one line. */
 html[data-oc-theme] .oc-seg {
     scrollbar-width: none;

@@ -106,4 +106,16 @@ if (bootNotice) ws.toast(bootNotice.message, bootNotice.kind, 6000);
 void ws.chart.ready().then(() => document.getElementById('oc-splash')?.remove());
 
 (window as unknown as { __ws: VelaWorkspace }).__ws = ws;
+
+// One-click timeframes: Vela shows starred timeframes as chips next to the dropdown. Star
+// 15m · 1h · 4h · 1D once for users who have none (they can star or unstar any in the menu).
+try {
+    const w = ws as unknown as { tfFavs?: string[]; setTimeframeFavorite?: (tf: string, on: boolean) => void };
+    if (!localStorage.getItem('oc.tfChipsSeeded')) {
+        if (!w.tfFavs?.length) for (const tf of ['D', '240', '60', '15']) w.setTimeframeFavorite?.(tf, true);
+        localStorage.setItem('oc.tfChipsSeeded', '1');
+    }
+} catch {
+    /* storage unavailable: the dropdown still works */
+}
 startUpdater();

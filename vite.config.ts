@@ -55,6 +55,22 @@ function velaPinetsWorker(): Plugin {
 const BUILD_ID = `${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)}-${Date.now().toString(36)}`;
 
 /** Writes version.json next to index.html in the build. */
+/**
+ * Chart zoom tuned for reading candles: Vela lets a bar grow to 1000 px and zooms ~50 % per
+ * mouse-wheel notch, so a few notches leave two giant candles on screen. Here a candle stops
+ * at 48 px wide and each notch zooms ~15 %, closer to TradingView.
+ */
+function chartZoom(): Plugin {
+    return {
+        name: 'oc-chart-zoom',
+        enforce: 'pre',
+        transform(code, id) {
+            if (!id.includes('@luxalgo/vela') || !code.includes('var MAX_BAR_SPACING = 1e3;')) return null;
+            return code.replace('var MAX_BAR_SPACING = 1e3;', 'var MAX_BAR_SPACING = 48;').replace('var WHEEL_ZOOM_K = 4e-3;', 'var WHEEL_ZOOM_K = 1.4e-3;');
+        },
+    };
+}
+
 function buildVersion(): Plugin {
     return {
         name: 'oc-build-version',
@@ -69,7 +85,7 @@ export default defineConfig({
     // Ruta base. '/' en local; el flujo de GitHub Pages usa OC_BASE=/<nombre-del-repo>/ (ver docs/IPAD.md).
     base: process.env.OC_BASE || '/',
     // macroData: M2 and exchange rates for ECONOMICS:/FX:/FX_IDC: symbols (server/macro.ts).
-    plugins: [velaPinetsWorker(), macroData(), buildVersion()],
+    plugins: [chartZoom(), velaPinetsWorker(), macroData(), buildVersion()],
     define: {
         __APP_VERSION__: JSON.stringify(readVersion('./package.json')),
         __BUILD_ID__: JSON.stringify(BUILD_ID),
