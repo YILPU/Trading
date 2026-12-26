@@ -75,10 +75,14 @@ function chartZoom(): Plugin {
                 // pinch-out pushed the candles to the left and left half the chart empty.
                 .replace(
                     'this.pinchAnchorLogical = coords.xToLogical((a.x + b.x) / 2);',
-                    'this.pinchRight = coords.rightEdgeLogical >= coords.barCount - 1 - 2 && coords.rightEdgeLogical <= coords.barCount - 1 + 40; this.pinchAnchorLogical = this.pinchRight ? coords.rightEdgeLogical : coords.xToLogical((a.x + b.x) / 2);',
+                    'this.pinchRight = coords.rightEdgeLogical >= coords.barCount - 1 - 2; this.pinchAnchorLogical = this.pinchRight ? coords.rightEdgeLogical : coords.xToLogical((a.x + b.x) / 2);',
                 )
+                // Empty space to the right of the latest candle: Vela allows almost the whole width
+                // (only 2 candles left on screen), so a fling or pinch could leave the chart empty.
+                // Keep it to at most 15 % of the chart.
+                .replace('const maxRo = visBars - (minVisible - 1);', 'const maxRo = Math.min(visBars - (minVisible - 1), Math.max(3, visBars * 0.15));')
                 .replace('const midX = (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,', 'const midX = this.pinchRight ? coords.width : (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,');
-            if (!out.includes('this.pinchRight ? coords.width')) this.warn('oc-chart-zoom: no se pudo ajustar el pellizco (pinch) de Vela');
+            if (!out.includes('this.pinchRight ? coords.width') || !out.includes('visBars * 0.15')) this.warn('oc-chart-zoom: no se pudo ajustar el zoom de Vela');
             return out;
         },
     };
