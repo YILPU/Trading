@@ -2,7 +2,7 @@
 // chart or any symbol from the search box, remove with ✕, reorder with ↑ ↓, click to chart.
 // Same favorites as the stars in the watchlist panel.
 import { registerSidePanel } from '@luxalgo/vela/plugin';
-import { btn, h, icon } from '../app/ui';
+import { btn, editToggle, h, icon } from '../app/ui';
 import { normalizeSymbol, quoteChanged, quotes, type Quote } from '../market/feed';
 import { tradfiReady } from '../market/tradfi';
 import * as store from './store';
@@ -66,7 +66,7 @@ export function registerFavoritesPanel(): void {
                 else if (e.key === 'Escape') suggest.replaceChildren();
             });
 
-            const tools = h('div.oc-panel-tools', {}, toggleCurrent, h('div.oc-row.oc-suggest-wrap', {}, addInput, suggest));
+            const tools = h('div.oc-panel-tools', {}, h('div.oc-row.oc-fav-top', {}, toggleCurrent, editToggle(body)), h('div.oc-row.oc-suggest-wrap', {}, addInput, suggest));
             const head = h('div.oc-watch-head', {}, h('span', { text: 'Símbolo' }), h('span', { text: 'Último' }), h('span', { text: '24 h' }));
             const rows = h('div.oc-list.oc-watch-rows', { 'data-testid': 'fav-rows' });
             body.append(tools, head, rows);

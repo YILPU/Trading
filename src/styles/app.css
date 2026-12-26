@@ -784,8 +784,26 @@ textarea.oc-input {
     border-radius: 6px;
     padding: 2px;
 }
-.oc-watch-row:hover .oc-row-actions {
+.oc-watch-row:hover .oc-row-actions,
+.oc-editing .oc-row-actions {
     display: flex;
+}
+/* Touch screens (iPad): no hover-revealed controls. A control that appears on hover makes iOS
+   spend the first tap on the hover, so every row needed two taps. "Editar" shows them instead. */
+@media (hover: none) {
+    .oc-watch-row:hover .oc-row-actions {
+        display: none;
+    }
+    .oc-editing .oc-watch-row .oc-row-actions,
+    .oc-editing .oc-watch-row:hover .oc-row-actions {
+        display: flex;
+    }
+    .oc-watch-row:hover {
+        background: transparent;
+    }
+    .oc-watch-row.active:hover {
+        background: rgba(10, 132, 255, 0.16);
+    }
 }
 .oc-row-actions.show {
     position: static;
@@ -1503,6 +1521,18 @@ html[data-oc-theme='light'] .oc-update {
 }
 
 /* Favoritos: botón para el gráfico actual */
+.oc-fav-top {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.oc-fav-top .oc-fav-current {
+    flex: 1;
+    margin-bottom: 0;
+}
+.oc-edit-toggle.on {
+    color: var(--vela-accent, #0a84ff);
+}
 .oc-fav-current {
     width: 100%;
     justify-content: center;

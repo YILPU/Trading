@@ -135,3 +135,18 @@ export function pickDialog<T>(host: HTMLElement, title: string, items: T[], rend
 
 export const fmtDate = (ms: number): string =>
     new Date(ms).toLocaleString('es', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/**
+ * "Editar / Listo" toggle for list panels. With a mouse, a row's actions (✕, ↑ ↓…) show on
+ * hover; a touch screen has no hover (and on iPad a hover-revealed control made every row
+ * need two taps), so this button shows them on every row instead.
+ */
+export function editToggle(panel: HTMLElement): HTMLButtonElement {
+    const b = h('button.oc-btn.oc-edit-toggle', { type: 'button', text: 'Editar', title: 'Mostrar los botones para quitar y ordenar' }) as HTMLButtonElement;
+    b.onclick = () => {
+        const on = panel.classList.toggle('oc-editing');
+        b.textContent = on ? 'Listo' : 'Editar';
+        b.classList.toggle('on', on);
+    };
+    return b;
+}

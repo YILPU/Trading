@@ -1,6 +1,6 @@
 // Watchlist side panel: lists, favorites, sorting, live price and 24 h change, click to chart.
 import { registerSidePanel, type WidgetContext } from '@luxalgo/vela/plugin';
-import { btn, confirmDialog, h, icon, promptDialog } from '../app/ui';
+import { btn, confirmDialog, editToggle, h, icon, promptDialog } from '../app/ui';
 import { demand, normalizeSymbol, parseSymbol, quoteChanged, quotes, sourceChanged, sourceStates, type Quote } from '../market/feed';
 import * as store from '../watchlist/store';
 import { tradfiNameGuess, tradfiOf, tradfiReady } from '../market/tradfi';
@@ -103,6 +103,7 @@ export function registerWatchlistPanel(): void {
                         if (store.lists().length <= 1) return ctx.toast('Debe quedar al menos una lista', 'info');
                         if (await confirmDialog(ctx.host, 'Eliminar lista', `¿Eliminar la lista «${store.activeList().name}»?`, 'Eliminar', true)) store.deleteList(store.activeList().id);
                     } }),
+                    editToggle(body),
                 ),
             );
             const head = h('div.oc-watch-head', {}, h('span', { text: 'Símbolo' }), h('span', { text: 'Último' }), h('span', { text: '24 h' }));
