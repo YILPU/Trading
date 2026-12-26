@@ -5,7 +5,7 @@ import { demand, normalizeSymbol, parseSymbol, quoteChanged, quotes, sourceChang
 import * as store from '../watchlist/store';
 import { tradfiNameGuess, tradfiOf, tradfiReady } from '../market/tradfi';
 
-const STALE_MS = 90_000;
+export const STALE_MS = 90_000;
 
 export function formatPrice(p: number): string {
     const abs = Math.abs(p);
@@ -46,7 +46,7 @@ interface Suggestion {
 }
 
 let index: Suggestion[] | null = null;
-function symbolIndex(ctx: WidgetContext): Suggestion[] {
+export function symbolIndex(ctx: WidgetContext): Suggestion[] {
     if (index && index.length) return index;
     const out: Suggestion[] = [];
     for (const [provider, prefix] of [['binance', 'BINANCE'], ['bingx', 'BINGX'], ['coinbase', 'COINBASE'], ['hyperliquid', 'HYPERLIQUID']] as const) {

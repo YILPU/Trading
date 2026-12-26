@@ -141,6 +141,30 @@ export function moveSymbol(symbol: string, delta: number, listId = activeList().
     commit();
 }
 
+export const favoriteList = (): string[] => [...get().favorites];
+
+export function addFavorite(symbol: string): boolean {
+    const s = normalizeSymbol(symbol);
+    if (get().favorites.includes(s)) return false;
+    get().favorites.push(s);
+    commit();
+    return true;
+}
+
+export function removeFavorite(symbol: string): void {
+    get().favorites = get().favorites.filter((s) => s !== symbol);
+    commit();
+}
+
+export function moveFavorite(symbol: string, delta: number): void {
+    const f = get().favorites;
+    const i = f.indexOf(symbol);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= f.length) return;
+    [f[i], f[j]] = [f[j]!, f[i]!];
+    commit();
+}
+
 export function toggleFavorite(symbol: string): void {
     const f = new Set(get().favorites);
     if (f.has(symbol)) f.delete(symbol);

@@ -1496,3 +1496,18 @@ html[data-oc-theme='light'] .oc-update {
     font-size: 10px;
     white-space: nowrap;
 }
+
+/* Favoritos: botón para el gráfico actual */
+.oc-fav-current {
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.oc-fav-current.on {
+    color: #ffd60a;
+}
+.oc-fav-current svg {
+    width: 14px;
+    height: 14px;
+}
