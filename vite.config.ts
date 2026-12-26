@@ -58,7 +58,8 @@ const BUILD_ID = `${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)}-${Date.now(
 /**
  * Chart zoom tuned for reading candles: Vela lets a bar grow to 1000 px and zooms ~50 % per
  * mouse-wheel notch, so a few notches leave two giant candles on screen. Here a candle stops
- * at 48 px wide and each notch zooms ~15 %, closer to TradingView.
+ * at 48 px wide, each notch zooms ~15 %, and a pinch zooms around the latest candle, closer
+ * to TradingView.
  */
 function chartZoom(): Plugin {
     return {
@@ -66,7 +67,19 @@ function chartZoom(): Plugin {
         enforce: 'pre',
         transform(code, id) {
             if (!id.includes('@luxalgo/vela') || !code.includes('var MAX_BAR_SPACING = 1e3;')) return null;
-            return code.replace('var MAX_BAR_SPACING = 1e3;', 'var MAX_BAR_SPACING = 48;').replace('var WHEEL_ZOOM_K = 4e-3;', 'var WHEEL_ZOOM_K = 1.4e-3;');
+            const out = code
+                .replace('var MAX_BAR_SPACING = 1e3;', 'var MAX_BAR_SPACING = 48;')
+                .replace('var WHEEL_ZOOM_K = 4e-3;', 'var WHEEL_ZOOM_K = 1.4e-3;')
+                // Pinch (iPad): while the latest candle is on screen, zoom around the right edge like
+                // the mouse wheel does, instead of around the fingers. Anchored at the fingers, a
+                // pinch-out pushed the candles to the left and left half the chart empty.
+                .replace(
+                    'this.pinchAnchorLogical = coords.xToLogical((a.x + b.x) / 2);',
+                    'this.pinchRight = coords.rightEdgeLogical >= coords.barCount - 1 - 2 && coords.rightEdgeLogical <= coords.barCount - 1 + 40; this.pinchAnchorLogical = this.pinchRight ? coords.rightEdgeLogical : coords.xToLogical((a.x + b.x) / 2);',
+                )
+                .replace('const midX = (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,', 'const midX = this.pinchRight ? coords.width : (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,');
+            if (!out.includes('this.pinchRight ? coords.width')) this.warn('oc-chart-zoom: no se pudo ajustar el pellizco (pinch) de Vela');
+            return out;
         },
     };
 }
