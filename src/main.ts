@@ -21,6 +21,7 @@ import { registerStatus } from './app/status';
 import { WORKSPACE_KEY } from './app/storage';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
 import { registerWatermarkLogo } from './app/watermark';
+import { installTouchMenuFix } from './app/touch-menus';
 import { registerAlerts } from './alerts/alerts';
 import { registerIndicatorPicker } from './indicators/picker';
 import { registerEditor } from './pine/editor';
@@ -57,6 +58,7 @@ registerStatus();
 registerBackup();
 registerHistoryAutoload();
 registerWatermarkLogo();
+installTouchMenuFix();
 
 const mode = themeMode();
 document.documentElement.dataset.ocTheme = mode;
