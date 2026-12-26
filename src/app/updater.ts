@@ -4,6 +4,7 @@
 // the app checks it (bypassing every cache) at start, every 5 minutes and whenever the window
 // comes back to the front, and offers to reload when the id differs. Nothing is lost on
 // reload: scripts, lists and layout are saved in the browser.
+// The Windows app also asks its local server to download new versions (see public/windows/servidor.ps1).
 import { h } from './ui';
 
 const CHECK_MS = 5 * 60_000;
@@ -33,7 +34,30 @@ function showBanner(): void {
     document.body.append(banner);
 }
 
+/** The Windows app (served by its local server on localhost): ask that server to fetch the
+ *  latest version from GitHub Pages. It answers at once and downloads in the background;
+ *  while it says "descargando", ask again every 20 s. */
+const IS_LOCAL_APP = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let followUp: number | undefined;
+
+async function askLocalServer(): Promise<void> {
+    try {
+        const res = await fetch(`${import.meta.env.BASE_URL}api/actualizar?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const { estado } = (await res.json()) as { estado?: string };
+        if (estado === 'descargando' && followUp === undefined) {
+            followUp = window.setTimeout(() => {
+                followUp = undefined;
+                void check();
+            }, 20_000);
+        }
+    } catch {
+        /* not the Windows app's server (dev server, preview) */
+    }
+}
+
 async function check(): Promise<void> {
+    if (IS_LOCAL_APP) await askLocalServer();
     const latest = await latestBuild();
     if (!latest || latest === __BUILD_ID__) return;
     // Hidden window (minimized, other tab): reload quietly so it is current when it comes back.

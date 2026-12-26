@@ -1,5 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { macroData } from './server/macro.ts';
@@ -94,6 +96,29 @@ function buildVersion(): Plugin {
         apply: 'build',
         generateBundle() {
             this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID, at: new Date().toISOString() }) });
+        },
+        // files.json: every published file with its size and hash. The Windows app's local server
+        // (public/windows/servidor.ps1) reads it to update itself from GitHub Pages, downloading
+        // only the files that changed.
+        closeBundle() {
+            const out = resolve(fileURLToPath(new URL('.', import.meta.url)), 'dist');
+            if (!existsSync(out)) return;
+            const files: Array<{ p: string; h: string; s: number }> = [];
+            const walk = (dir: string): void => {
+                for (const name of readdirSync(dir)) {
+                    const full = join(dir, name);
+                    if (statSync(full).isDirectory()) walk(full);
+                    else {
+                        const rel = relative(out, full).split(sep).join('/');
+                        if (rel === 'files.json') continue;
+                        const buf = readFileSync(full);
+                        files.push({ p: rel, h: createHash('sha256').update(buf).digest('hex').slice(0, 16), s: buf.length });
+                    }
+                }
+            };
+            walk(out);
+            files.sort((x, y) => x.p.localeCompare(y.p));
+            writeFileSync(join(out, 'files.json'), JSON.stringify({ build: BUILD_ID, files }));
         },
     };
 }
