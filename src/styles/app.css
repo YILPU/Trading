@@ -1197,9 +1197,15 @@ html[data-oc-theme='dark'] .vela-widget-bottombar,
 html[data-oc-theme='dark'] .vela-sidebar,
 html[data-oc-theme='dark'] .vela-ws-toolbar {
     background: var(--oc-glass) !important;
+    border-color: var(--oc-hairline) !important;
+}
+/* Blur only on the bars whose menus open outside them. A backdrop-filter turns its element into
+   the frame for every fixed-position child: the drawing toolbar's flyouts (Líneas, Fibonacci…)
+   were then cut off inside the 52 px toolbar and never showed. */
+html[data-oc-theme='dark'] .vela-widget-topbar,
+html[data-oc-theme='dark'] .vela-widget-bottombar {
     -webkit-backdrop-filter: saturate(180%) blur(22px);
     backdrop-filter: saturate(180%) blur(22px);
-    border-color: var(--oc-hairline) !important;
 }
 html[data-oc-theme='dark'] .vela-widget-topbar {
     border-bottom: 0.5px solid var(--oc-hairline) !important;
