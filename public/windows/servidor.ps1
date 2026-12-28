@@ -50,11 +50,37 @@ $downloadNew = {
     param($root, $remote)
     $ErrorActionPreference = 'Stop'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $wc = New-Object System.Net.WebClient
-    $wc.Headers.Add('User-Agent', 'OutlinersCharts')
-    $wc.Encoding = [Text.Encoding]::UTF8
+    $log = Join-Path (Split-Path $root) 'actualizacion.log'
+    function Log($m) { try { Add-Content -LiteralPath $log -Value ("{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {} }
+    function HashOf($path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.Substring(0, 16).ToLower() }
+    # Descarga con tiempo limite y reintentos (una red lenta o un corte no deja la descarga colgada).
+    function Fetch($url, $dst) {
+        for ($try = 1; $try -le 4; $try++) {
+            try {
+                $req = [System.Net.HttpWebRequest]::Create($url)
+                $req.UserAgent = 'OutlinersCharts'
+                $req.Timeout = 30000
+                $req.ReadWriteTimeout = 30000
+                $req.Proxy = [System.Net.WebRequest]::DefaultWebProxy
+                $resp = $req.GetResponse()
+                try {
+                    $in = $resp.GetResponseStream()
+                    $out = [System.IO.File]::Create($dst)
+                    try { $in.CopyTo($out) } finally { $out.Close(); $in.Close() }
+                } finally { $resp.Close() }
+                return
+            } catch {
+                if ($try -eq 4) { throw }
+                Start-Sleep -Seconds (2 * $try)
+            }
+        }
+    }
+    function FetchText($url) {
+        $tmp = [IO.Path]::GetTempFileName()
+        try { Fetch $url $tmp; return [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8) } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
     $t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    $listText = $wc.DownloadString("${remote}files.json?t=$t")
+    $listText = FetchText "${remote}files.json?t=$t"
     $list = $listText | ConvertFrom-Json
     $localBuild = ''
     try { $localBuild = (Get-Content -LiteralPath (Join-Path $root 'version.json') -Raw | ConvertFrom-Json).build } catch {}
@@ -62,25 +88,39 @@ $downloadNew = {
 
     $have = @{}
     try { foreach ($f in (Get-Content -LiteralPath (Join-Path $root 'files.json') -Raw | ConvertFrom-Json).files) { $have[$f.p] = $f.h } } catch {}
+    # app.new se conserva entre intentos: lo que ya bajo bien no se vuelve a bajar.
     $stage = "$root.new"
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    Log "Actualizando a $($list.build) ($($list.files.Count) archivos)"
+    $downloaded = 0
     foreach ($f in $list.files) {
         $rel = $f.p.Replace('/', '\')
         if ($rel.Contains('..')) { throw "Ruta no valida: $($f.p)" }
         $dst = Join-Path $stage $rel
         New-Item -ItemType Directory -Path (Split-Path $dst) -Force | Out-Null
+        if ((Test-Path -LiteralPath $dst -PathType Leaf) -and (HashOf $dst) -eq $f.h) { continue }
         $src = Join-Path $root $rel
         if ($have[$f.p] -eq $f.h -and (Test-Path -LiteralPath $src -PathType Leaf)) {
             Copy-Item -LiteralPath $src -Destination $dst -Force
         } else {
-            $wc.DownloadFile("$remote$($f.p)?v=$($f.h)", $dst)
+            try { Fetch "$remote$($f.p)?v=$($f.h)" $dst } catch { Log "Error bajando $($f.p): $($_.Exception.Message)"; throw }
+            $downloaded++
         }
-        $hash = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.Substring(0, 16).ToLower()
-        if ($hash -ne $f.h) { throw "Archivo incompleto: $($f.p)" }
+        if ((HashOf $dst) -ne $f.h) { Remove-Item -LiteralPath $dst -Force; Log "Archivo incompleto: $($f.p)"; throw "Archivo incompleto: $($f.p)" }
     }
+    # Archivos de la version anterior que ya no existen en la nueva.
+    $keep = @{}; foreach ($f in $list.files) { $keep[$f.p.Replace('/', '\').ToLower()] = $true }
+    Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
+        $r = $_.FullName.Substring($stage.Length + 1).ToLower()
+        if ($r -ne 'files.json' -and -not $keep[$r]) { Remove-Item -LiteralPath $_.FullName -Force }
+    }
+    Log "Descarga completa ($downloaded archivos nuevos)"
     [IO.File]::WriteAllText((Join-Path $stage 'files.json'), $listText, (New-Object Text.UTF8Encoding $false))
     return 'lista'
+}
+
+function Write-UpdateLog($m) {
+    try { Add-Content -LiteralPath (Join-Path (Split-Path $Root) 'actualizacion.log') -Value ("{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {}
 }
 
 function Invoke-UpdateCheck {
@@ -88,9 +128,18 @@ function Invoke-UpdateCheck {
     # or starts a new check (at most every 10 minutes).
     if ($script:updateJob) {
         $state = $script:updateJob.State
-        if ($state -eq 'Running' -or $state -eq 'NotStarted') { return 'descargando' }
+        if ($state -eq 'Running' -or $state -eq 'NotStarted') {
+            if (((Get-Date) - $script:lastCheck).TotalMinutes -lt 6) { return 'descargando' }
+            # Lleva demasiado: se detiene y el siguiente intento sigue donde quedo.
+            Write-UpdateLog 'La descarga tardo demasiado; se reintenta'
+            Stop-Job -Job $script:updateJob -ErrorAction SilentlyContinue
+            Remove-Job -Job $script:updateJob -Force -ErrorAction SilentlyContinue
+            $script:updateJob = $null
+            $script:lastCheck = (Get-Date).AddMinutes(-9)
+            return 'error'
+        }
         $result = $null
-        try { $result = Receive-Job -Job $script:updateJob -ErrorAction Stop | Select-Object -Last 1 } catch { $result = 'error' }
+        try { $result = Receive-Job -Job $script:updateJob -ErrorAction Stop | Select-Object -Last 1 } catch { $result = 'error'; Write-UpdateLog "Fallo la actualizacion: $($_.Exception.Message)" }
         Remove-Job -Job $script:updateJob -Force -ErrorAction SilentlyContinue
         $script:updateJob = $null
         if ($state -eq 'Completed' -and $result -eq 'lista') {
@@ -101,15 +150,18 @@ function Invoke-UpdateCheck {
                 Rename-Item -LiteralPath "$Root.new" -NewName (Split-Path $Root -Leaf)
                 Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
                 $script:updateState = 'actualizada'
+                Write-UpdateLog 'Version nueva instalada'
                 Write-Host "  App actualizada $(Get-Date -Format 'HH:mm')." -ForegroundColor Green
             } catch {
                 if (-not (Test-Path -LiteralPath $Root) -and (Test-Path -LiteralPath $old)) { Rename-Item -LiteralPath $old -NewName (Split-Path $Root -Leaf) }
                 $script:updateState = 'error'
-                $script:lastCheck = [DateTime]::MinValue.AddDays(1)
+                Write-UpdateLog "No se pudo cambiar la carpeta app: $($_.Exception.Message)"
+                $script:lastCheck = (Get-Date).AddMinutes(-8)
             }
             return $script:updateState
         }
         $script:updateState = if ($result -eq 'igual') { 'al dia' } else { 'error' }
+        if ($script:updateState -eq 'error') { $script:lastCheck = (Get-Date).AddMinutes(-8) }   # reintenta en ~2 min
         return $script:updateState
     }
     if (((Get-Date) - $script:lastCheck).TotalMinutes -ge 10) {
