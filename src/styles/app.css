@@ -1546,3 +1546,8 @@ html[data-oc-theme='light'] .oc-update {
     width: 14px;
     height: 14px;
 }
+
+.oc-suggest-note {
+    padding: 6px 10px;
+    font-size: 12px;
+}

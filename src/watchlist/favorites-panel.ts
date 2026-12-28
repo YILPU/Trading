@@ -6,7 +6,7 @@ import { btn, editToggle, h, icon } from '../app/ui';
 import { normalizeSymbol, quoteChanged, quotes, type Quote } from '../market/feed';
 import { tradfiReady } from '../market/tradfi';
 import * as store from './store';
-import { formatPrice, STALE_MS, symbolIndex, symbolParts } from './panel';
+import { formatPrice, guessSymbol, STALE_MS, symbolIndex, symbolParts } from './panel';
 
 export function registerFavoritesPanel(): void {
     registerSidePanel({
@@ -48,11 +48,22 @@ export function registerFavoritesPanel(): void {
             addInput.addEventListener('input', () => {
                 const q = addInput.value.trim().toLowerCase();
                 suggest.replaceChildren();
-                if (q.length < 2) return;
+                if (q.length < 1) return;
                 const found = symbolIndex(ctx)
                     .filter((s) => s.text.includes(q))
                     .sort((a, b) => Number(!a.text.startsWith(q)) - Number(!b.text.startsWith(q)) || a.text.length - b.text.length)
                     .slice(0, 30);
+                if (!found.length) {
+                    // Nothing listed yet (lists still loading or no match): offer the typed ticker.
+                    const guess = guessSymbol(addInput.value);
+                    if (guess) {
+                        const parts = symbolParts(guess);
+                        const item = h('button.oc-suggest-item', { type: 'button', role: 'option' }, h('b', { text: `Agregar ${parts.name}` }), h('span.oc-muted', { text: parts.venue }));
+                        item.onclick = () => pick(guess);
+                        suggest.append(item);
+                    }
+                    if (!symbolIndex(ctx).length) suggest.append(h('div.oc-muted.oc-suggest-note', { text: 'Cargando mercados…' }));
+                }
                 for (const s of found) {
                     const parts = symbolParts(s.symbol);
                     const fav = isFav(normalizeSymbol(s.symbol));

@@ -46,14 +46,30 @@ interface Suggestion {
 }
 
 let index: Suggestion[] | null = null;
+const INDEX_SOURCES = [['binance', 'BINANCE'], ['bingx', 'BINGX'], ['coinbase', 'COINBASE'], ['hyperliquid', 'HYPERLIQUID']] as const;
+let indexSize = -1;
+
+/** Every listed symbol, for the add-symbol searches. Rebuilt whenever a market's list arrives
+ *  or grows (lists load one by one at start; a search typed early must not freeze a partial one). */
 export function symbolIndex(ctx: WidgetContext): Suggestion[] {
-    if (index && index.length) return index;
+    const lists = INDEX_SOURCES.map(([provider, prefix]) => [prefix, ctx.chart.data.symbols(provider)] as const);
+    const size = lists.reduce((n, [, l]) => n + l.length, 0);
+    if (index && size === indexSize) return index;
     const out: Suggestion[] = [];
-    for (const [provider, prefix] of [['binance', 'BINANCE'], ['bingx', 'BINGX'], ['coinbase', 'COINBASE'], ['hyperliquid', 'HYPERLIQUID']] as const) {
-        for (const d of ctx.chart.data.symbols(provider)) out.push({ symbol: `${prefix}:${d.ticker}`, text: `${d.ticker} ${d.description ?? ''} ${prefix}`.toLowerCase() });
-    }
+    for (const [prefix, list] of lists) for (const d of list) out.push({ symbol: `${prefix}:${d.ticker}`, text: `${d.ticker} ${d.description ?? ''} ${prefix}`.toLowerCase() });
     index = out;
+    indexSize = size;
     return out;
+}
+
+/** What the user typed, as a Binance perpetual (DOGE → BINANCE:DOGEUSDT.P), when no list has it yet. */
+export function guessSymbol(typed: string): string | null {
+    const t = typed.trim().toUpperCase().replace(/\s+/g, '');
+    if (!t) return null;
+    if (/^[A-Z]+:.+/.test(t)) return t;
+    if (!/^[A-Z0-9]{2,20}(\.P)?$/.test(t)) return null;
+    const base = t.replace(/\.P$/, '');
+    return `BINANCE:${/(USDT|USDC|USD)$/.test(base) ? base : base + 'USDT'}.P`;
 }
 
 export function registerWatchlistPanel(): void {
@@ -126,6 +142,15 @@ export function registerWatchlistPanel(): void {
                     .filter((s) => s.text.includes(q))
                     .sort((a, b) => Number(!a.text.startsWith(q)) - Number(!b.text.startsWith(q)) || a.text.length - b.text.length)
                     .slice(0, 30);
+                if (!found.length) {
+                    const guess = guessSymbol(addInput.value);
+                    if (guess) {
+                        const parts = symbolParts(guess);
+                        const item = h('button.oc-suggest-item', { type: 'button', role: 'option' }, h('b', { text: `Agregar ${parts.name}` }), h('span.oc-muted', { text: parts.venue }));
+                        item.onclick = () => pickSuggestion(guess);
+                        suggest.append(item);
+                    }
+                }
                 for (const s of found) {
                     const parts = symbolParts(s.symbol);
                     const item = h('button.oc-suggest-item', { type: 'button', role: 'option' }, h('b', { text: parts.name }), h('span.oc-muted', { text: parts.venue }));
