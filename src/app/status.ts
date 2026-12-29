@@ -3,7 +3,7 @@
 // feed (alerts on the charted symbol) and turns data errors into readable messages.
 import type { Vela } from '@luxalgo/vela';
 import { registerWidgetAction, registerWidgetAttachment, type WidgetContext } from '@luxalgo/vela/plugin';
-import { normalizeSymbol, publishFromChart } from '../market/feed';
+import { normalizeSymbol, publishFromChart, quotes } from '../market/feed';
 import { isMacroProvider } from '../market/macro';
 import { tradfiOf } from '../market/tradfi';
 
@@ -111,6 +111,29 @@ export function registerStatus(): void {
             let attempts = 0;
             let lastAttempt = 0;
             let hiddenAt = 0;
+            // A quiet market (an illiquid coin, late at night) also goes a minute without a
+            // trade. Before raising the alarm, Binance is asked for the current price: if it is
+            // the one on the chart, the feed is fine and nothing is shown.
+            let quietUntil = 0;
+            let checking = false;
+            let lastCheck = 0;
+            const checkQuiet = async (symbol: string): Promise<void> => {
+                const m = /^BINANCE:([A-Z0-9]+?)(\.P)?$/i.exec(symbol);
+                if (!m || checking || Date.now() - lastCheck < 30_000) return;
+                checking = true;
+                lastCheck = Date.now();
+                try {
+                    const url = m[2] ? `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${m[1]!.toUpperCase()}` : `https://api.binance.com/api/v3/ticker/price?symbol=${m[1]!.toUpperCase()}`;
+                    const r = await fetch(url, { cache: 'no-store' });
+                    const { price } = (await r.json()) as { price?: string };
+                    const onChart = quotes.get(normalizeSymbol(symbol))?.price;
+                    if (price !== undefined && onChart !== undefined && Math.abs(Number(price) - onChart) <= Math.abs(onChart) * 1e-9) quietUntil = Date.now() + 60_000;
+                } catch {
+                    /* the check itself failed: keep the warning */
+                } finally {
+                    checking = false;
+                }
+            };
 
             // Ask the chart to fetch again and re-open its live feed (the same call that loads
             // more history; one more bar so it is never a no-op).
@@ -178,6 +201,9 @@ export function registerStatus(): void {
                     // Official figures: daily or monthly, never a live tape.
                     render(el, 'live', `${provider} · Oficial`, `Proveedor: ${provider}\nSímbolo: ${m.symbol ?? '—'}\nDatos oficiales (bancos centrales, FMI, OCDE) descargados por el servidor local, sin claves.\nSe actualizan cada 6 a 12 horas.`);
                     return;
+                } else if (lastBar && Date.now() - lastBar > STALE_MS && Date.now() < quietUntil) {
+                    level = 'live';
+                    text = 'En vivo · sin operaciones';
                 } else if (lastBar && Date.now() - lastBar > STALE_MS) {
                     level = 'delayed';
                     text = 'Retrasado';
@@ -190,7 +216,12 @@ export function registerStatus(): void {
                 const isTradfi = !!tradfiOf(m.symbol ?? '');
                 if (level === 'offline') {
                     banner.show('offline', 'Sin conexión a internet: los precios del gráfico no se están actualizando');
+                } else if (level === 'delayed' && Date.now() < quietUntil) {
+                    if (banner.visibleKind && banner.visibleKind !== 'ok') banner.hide();
+                } else if (level === 'delayed' && /^BINANCE:/i.test(m.symbol ?? '') && (checking || lastCheck < lastBar + STALE_MS)) {
+                    void checkQuiet(m.symbol ?? ''); // wait for the answer before warning or reconnecting
                 } else if (level === 'delayed') {
+                    void checkQuiet(m.symbol ?? '');
                     const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length - 1)] * (isTradfi ? 4 : 1);
                     if (Date.now() - lastAttempt >= wait) reconnect();
                     if (isTradfi) banner.show('closed', `${m.symbol?.replace(/^BINANCE:/, '') ?? ''}: sin operaciones desde hace ${fmtAgo(silent)} (mercado TradFi cerrado o sin actividad)`);
