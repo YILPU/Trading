@@ -74,6 +74,12 @@ function chartZoom(): Plugin {
                 // Candles like TradingView: 1 px wicks, bodies ~80 % of the bar width (Vela: 70 %
                 // rounded DOWN to whole CSS px, so at 4-5 px a candle was a 2 px stick), always a
                 // 1 px gap, and bodies drawn down to 2 px per bar instead of 3.
+                // Initial framing like TradingView: about 6.5 px per bar instead of always 200
+                // bars (on a narrow pane that gave 2-3 px sticks that looked stretched).
+                .replace(
+                    'const visibleBars = Math.min(n, 200);',
+                    'const visibleBars = Math.min(n, 200, Math.max(30, Math.floor(w / 6.5) - this.scene.style.margins.right));',
+                )
                 .replace('var CANDLE_BODY_MIN_SPACING = 3;', 'var CANDLE_BODY_MIN_SPACING = 2;')
                 .replace('var CANDLE_WICK_W = 1.5;', 'var CANDLE_WICK_W = 1;')
                 .replace(
@@ -93,7 +99,7 @@ function chartZoom(): Plugin {
                 // Keep it to at most half of the chart, so there is room to project to the right.
                 .replace('const maxRo = visBars - (minVisible - 1);', 'const maxRo = Math.min(visBars - (minVisible - 1), Math.max(3, visBars * 0.5));')
                 .replace('const midX = (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,', 'const midX = this.pinchRight ? coords.width : (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,');
-            if (!out.includes('this.pinchRight ? coords.width') || !out.includes('visBars * 0.5') || !out.includes('const slotDev')) this.warn('oc-chart-zoom: no se pudo ajustar el zoom de Vela');
+            if (!out.includes('this.pinchRight ? coords.width') || !out.includes('visBars * 0.5') || !out.includes('const slotDev') || !out.includes('Math.floor(w / 6.5)')) this.warn('oc-chart-zoom: no se pudo ajustar el zoom de Vela');
             return out;
         },
     };
