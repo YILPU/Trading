@@ -50,7 +50,12 @@ const PRELUDE = `(() => {
   for (let p = Object.getPrototypeOf(scope); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
     for (const n of names) { if (Object.prototype.hasOwnProperty.call(p, n)) { try { delete p[n]; } catch (e) {} } }
   }
-  for (const n of names) { try { Object.defineProperty(scope, n, { value: blocked(n), configurable: false, writable: false, enumerable: false }); } catch (e) {} }
+  // Plain assignment, not Object.defineProperty(..., { configurable: false }): a non-configurable
+  // property on the worker's global object pushes the whole global into slow mode, and the
+  // engine then took 15-30 s to start (scripts failed with «el motor no terminó de iniciar»,
+  // mostly when changing symbol). With the prototypes' originals deleted above, removing these
+  // shadows leaves nothing behind, and the CSP (connect-src 'none') blocks the network anyway.
+  for (const n of names) { try { scope[n] = blocked(n); } catch (e) {} }
   try { const nav = scope.navigator; for (const k of ['storage', 'locks', 'serviceWorker']) Object.defineProperty(nav, k, { get: () => undefined, configurable: false }); } catch (e) {}
   const post = scope.postMessage.bind(scope);
   scope.addEventListener('message', (e) => {
