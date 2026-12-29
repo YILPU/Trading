@@ -29,6 +29,7 @@ const ICONS: Record<string, string> = {
     'oc-status': '<circle cx="8" cy="8" r="3" fill="currentColor"/>',
     'oc-tradfi': '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.7 2.6 3.7 2.6 6S9.8 12.3 8 14M8 2C6.2 3.7 5.4 5.7 5.4 8S6.2 12.3 8 14"/>',
     'oc-scan': '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/><path d="M4.8 7.6 6.2 6l1.4 1.8L9.2 5.6"/>',
+    'oc-calc': '<rect x="3.5" y="1.5" width="9" height="13" rx="1.5"/><path d="M5.5 4.5h5M5.5 8h1M7.5 8h1M9.5 8h1M5.5 10.5h1M7.5 10.5h1M9.5 10.5h1M5.5 12.8h1M7.5 12.8h3"/>',
     'oc-close': '<path d="M4 4l8 8M12 4l-8 8"/>',
     'oc-check': '<path d="m3.5 8.5 3 3 6-7"/>',
     'oc-indicators': '<path d="M1.5 11.5c1.6 0 2.2-7 4.2-7s2.4 7 4.4 7 2.6-4 4.4-4"/>',

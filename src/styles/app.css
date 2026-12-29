@@ -1557,3 +1557,145 @@ html[data-oc-theme='light'] .oc-update {
     padding: 6px 10px;
     font-size: 12px;
 }
+
+/* Banner over the chart when its prices are not current (src/app/status.ts). */
+.oc-databanner {
+    position: absolute;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    max-width: min(640px, 80%);
+    padding: 7px 14px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #fff;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.oc-databanner[hidden] {
+    display: none;
+}
+.oc-databanner[data-kind='offline'],
+.oc-databanner[data-kind='stale'] {
+    background: rgba(255, 69, 58, 0.92);
+}
+.oc-databanner[data-kind='closed'] {
+    background: rgba(99, 99, 102, 0.92);
+}
+.oc-databanner[data-kind='ok'] {
+    background: rgba(48, 209, 88, 0.92);
+}
+
+/* Calculadora de riesgo (src/risk/panel.ts) */
+.oc-risk {
+    gap: 8px;
+}
+.oc-risk-sym {
+    font-weight: 600;
+    font-size: 13px;
+    padding: 2px 2px 4px;
+}
+.oc-risk-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.oc-risk-field {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+}
+.oc-risk-label {
+    color: var(--vela-fg-muted, #a1a1a6);
+}
+.oc-risk-input {
+    display: flex;
+    gap: 4px;
+    min-width: 0;
+}
+.oc-risk-input .oc-input {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.oc-risk-now {
+    padding: 0 8px;
+    font-size: 11px;
+}
+.oc-risk-out {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+}
+.oc-risk-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.oc-risk-row span {
+    color: var(--vela-fg-muted, #a1a1a6);
+}
+.oc-risk-row.big b {
+    font-size: 15px;
+}
+.oc-risk-row.loss b {
+    color: #ff453a;
+}
+.oc-risk-row.gain b {
+    color: #30d158;
+}
+.oc-risk-dir {
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+}
+.oc-risk-dir[data-dir='long'] {
+    color: #30d158;
+}
+.oc-risk-dir[data-dir='short'] {
+    color: #ff453a;
+}
+.oc-risk-warn {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.oc-risk-alert {
+    font-size: 12px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    line-height: 1.35;
+}
+.oc-risk-alert.bad {
+    background: rgba(255, 69, 58, 0.18);
+    color: #ff6961;
+}
+.oc-risk-alert.mid {
+    background: rgba(255, 159, 10, 0.16);
+    color: #ffb340;
+}
+.oc-risk-adv summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--vela-fg-muted, #a1a1a6);
+    margin-bottom: 6px;
+}
+.oc-risk-adv .oc-risk-field {
+    margin-bottom: 6px;
+}
+.oc-risk-note {
+    font-size: 11px;
+    line-height: 1.4;
+}

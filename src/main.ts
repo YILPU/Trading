@@ -34,6 +34,7 @@ import { registerStrategyTester } from './strategy/tester';
 import { registerWatchlistPanel } from './watchlist/panel';
 import { registerTradfiPanel } from './watchlist/tradfi-panel';
 import { registerFavoritesPanel } from './watchlist/favorites-panel';
+import { registerRiskPanel } from './risk/panel';
 import { registerScannerPanel } from './scanner/panel';
 import '@fontsource-variable/montserrat'; // brandbook typeface, bundled locally (OFL-1.1)
 import './styles/app.css';
@@ -50,6 +51,7 @@ registerEditor();
 registerLibraryPanel();
 registerWatchlistPanel();
 registerFavoritesPanel();
+registerRiskPanel();
 registerTradfiPanel();
 registerScannerPanel();
 registerAlerts();
@@ -100,7 +102,7 @@ const ws = new VelaWorkspace('#app', {
         left: ['oc.brand', 'symbol', 'compare', 'timeframes', 'style', 'indicators', 'oc.editor', 'oc.replay', 'layout', 'undo-redo'],
         right: ['oc.status', 'actions', 'alerts', 'oc.theme', 'oc.backup', 'screenshot', 'fullscreen'],
     },
-    sidebar: { top: ['oc.favorites', 'oc.watchlist', 'oc.tradfi', 'oc.scanner', 'oc.alerts', 'oc.library', 'oc.tester', '|', 'objects', 'dataWindow'] },
+    sidebar: { top: ['oc.favorites', 'oc.watchlist', 'oc.tradfi', 'oc.scanner', 'oc.risk', 'oc.alerts', 'oc.library', 'oc.tester', '|', 'objects', 'dataWindow'] },
     persist: WORKSPACE_KEY,
 });
 setWorkspace(ws);

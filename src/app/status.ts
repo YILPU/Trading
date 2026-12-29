@@ -5,6 +5,7 @@ import type { Vela } from '@luxalgo/vela';
 import { registerWidgetAction, registerWidgetAttachment, type WidgetContext } from '@luxalgo/vela/plugin';
 import { normalizeSymbol, publishFromChart } from '../market/feed';
 import { isMacroProvider } from '../market/macro';
+import { tradfiOf } from '../market/tradfi';
 
 const PROVIDER: Record<string, string> = {
     binance: 'Binance',
@@ -15,7 +16,57 @@ const PROVIDER: Record<string, string> = {
     fx: 'Divisas',
     fx_idc: 'Divisas',
 };
-const STALE_MS = 90_000;
+/** No live update for this long: the chart's prices are no longer current. */
+const STALE_MS = 60_000;
+/** Waits between reconnection attempts while the data stays stale. */
+const RETRY_MS = [0, 60_000, 120_000, 300_000];
+
+const fmtAgo = (ms: number): string => {
+    const s = Math.round(ms / 1000);
+    if (s < 60) return `${s} s`;
+    const m = Math.floor(s / 60);
+    return m < 60 ? `${m} min ${s % 60} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
+};
+
+/**
+ * Banner over the chart when its prices are not current: no internet, the live feed stopped
+ * (sleep, network change, exchange hiccup) or a TradFi market with no trading. Hidden while
+ * everything is live; a short green note confirms the recovery.
+ */
+class DataBanner {
+    private el: HTMLElement | null = null;
+    private hideTimer: number | undefined;
+    constructor(private readonly host: HTMLElement) {}
+
+    show(kind: 'offline' | 'stale' | 'closed' | 'ok', text: string): void {
+        if (!this.el) {
+            this.el = document.createElement('div');
+            this.el.className = 'oc-databanner';
+            this.el.setAttribute('role', 'status');
+            this.el.setAttribute('aria-live', 'polite');
+            this.host.appendChild(this.el);
+        }
+        window.clearTimeout(this.hideTimer);
+        this.el.dataset.kind = kind;
+        if (this.el.textContent !== text) this.el.textContent = text;
+        this.el.hidden = false;
+        if (kind === 'ok') this.hideTimer = window.setTimeout(() => this.hide(), 4000);
+    }
+
+    hide(): void {
+        window.clearTimeout(this.hideTimer);
+        if (this.el) this.el.hidden = true;
+    }
+
+    get visibleKind(): string | null {
+        return this.el && !this.el.hidden ? (this.el.dataset.kind ?? null) : null;
+    }
+
+    destroy(): void {
+        window.clearTimeout(this.hideTimer);
+        this.el?.remove();
+    }
+}
 
 type Level = 'live' | 'delayed' | 'offline' | 'connecting';
 
@@ -56,15 +107,35 @@ export function registerStatus(): void {
             let offs: Array<() => void> = [];
             let lastBar = 0;
             let loading = true;
+            const banner = new DataBanner(ctx.host);
+            let attempts = 0;
+            let lastAttempt = 0;
+            let hiddenAt = 0;
+
+            // Ask the chart to fetch again and re-open its live feed (the same call that loads
+            // more history; one more bar so it is never a no-op).
+            const reconnect = (): void => {
+                if (!chart) return;
+                attempts++;
+                lastAttempt = Date.now();
+                const bars = chart.market.bars ?? 3000;
+                void Promise.resolve(chart.setMarket({ bars: bars + 1 })).catch(() => undefined);
+            };
 
             const bind = (): void => {
                 if (chart === ctx.chart) return;
                 for (const off of offs) off();
                 chart = ctx.chart;
-                lastBar = 0;
-                loading = true;
+                // The clock starts now: a feed that never delivers is flagged too, not only one
+                // that stops (the chart may have finished loading before this attached).
+                lastBar = Date.now();
+                loading = false;
                 offs = [
                     chart.on('bar', (b) => {
+                        if (attempts > 0 || banner.visibleKind === 'stale' || banner.visibleKind === 'offline') {
+                            banner.show('ok', 'Precios en vivo de nuevo');
+                        }
+                        attempts = 0;
                         lastBar = Date.now();
                         loading = false;
                         publishFromChart(normalizeSymbol(ctx.symbol), b.close);
@@ -77,7 +148,9 @@ export function registerStatus(): void {
                         lastBar = Date.now();
                     }),
                     chart.on('market:changed', () => {
-                        lastBar = 0;
+                        lastBar = Date.now();
+                        attempts = 0;
+                        banner.hide();
                     }),
                     chart.on('data:unavailable', (e) => {
                         const why = e.reason === 'timeframe' ? `la temporalidad no está disponible para ${e.symbol}${e.finest ? ` (mínima: ${e.finest})` : ''}` : `no hay datos para ${e.symbol} (${e.reason})`;
@@ -112,17 +185,47 @@ export function registerStatus(): void {
                     level = 'live';
                     text = 'En vivo';
                 }
+                // Banner over the chart, and reconnection while the feed stays silent.
+                const silent = lastBar ? Date.now() - lastBar : 0;
+                const isTradfi = !!tradfiOf(m.symbol ?? '');
+                if (level === 'offline') {
+                    banner.show('offline', 'Sin conexión a internet: los precios del gráfico no se están actualizando');
+                } else if (level === 'delayed') {
+                    const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length - 1)] * (isTradfi ? 4 : 1);
+                    if (Date.now() - lastAttempt >= wait) reconnect();
+                    if (isTradfi) banner.show('closed', `${m.symbol?.replace(/^BINANCE:/, '') ?? ''}: sin operaciones desde hace ${fmtAgo(silent)} (mercado TradFi cerrado o sin actividad)`);
+                    else banner.show('stale', `Sin precios nuevos desde hace ${fmtAgo(silent)} · reconectando${attempts > 1 ? ` (intento ${attempts})` : ''}…`);
+                } else if (banner.visibleKind && banner.visibleKind !== 'ok') {
+                    banner.hide();
+                }
                 const ago = lastBar ? `${Math.round((Date.now() - lastBar) / 1000)} s` : '—';
                 render(el, level, `${provider} · ${text}`, `Proveedor: ${provider}\nSímbolo: ${m.symbol ?? '—'}\nÚltima actualización: hace ${ago}\nDatos en tiempo real vía API pública (sin claves).`);
             };
+            // Back online, or back from sleep / another app (iPad): reconnect at once if silent.
+            const onOnline = (): void => {
+                if (lastBar && Date.now() - lastBar > 5000) reconnect();
+                tick();
+            };
+            const onVisibility = (): void => {
+                if (document.hidden) {
+                    hiddenAt = Date.now();
+                    return;
+                }
+                if (hiddenAt && Date.now() - hiddenAt > STALE_MS && lastBar && Date.now() - lastBar > 5000) reconnect();
+                hiddenAt = 0;
+                tick();
+            };
             const timer = window.setInterval(tick, 1000);
-            window.addEventListener('online', tick);
+            window.addEventListener('online', onOnline);
             window.addEventListener('offline', tick);
+            document.addEventListener('visibilitychange', onVisibility);
             tick();
             return () => {
                 window.clearInterval(timer);
-                window.removeEventListener('online', tick);
+                window.removeEventListener('online', onOnline);
                 window.removeEventListener('offline', tick);
+                document.removeEventListener('visibilitychange', onVisibility);
+                banner.destroy();
                 for (const off of offs) off();
             };
         },
