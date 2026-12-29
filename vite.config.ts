@@ -71,6 +71,15 @@ function chartZoom(): Plugin {
             if (!id.includes('@luxalgo/vela') || !code.includes('var MAX_BAR_SPACING = 1e3;')) return null;
             const out = code
                 .replace('var MAX_BAR_SPACING = 1e3;', 'var MAX_BAR_SPACING = 48;')
+                // Candles like TradingView: 1 px wicks, bodies ~80 % of the bar width (Vela: 70 %
+                // rounded DOWN to whole CSS px, so at 4-5 px a candle was a 2 px stick), always a
+                // 1 px gap, and bodies drawn down to 2 px per bar instead of 3.
+                .replace('var CANDLE_BODY_MIN_SPACING = 3;', 'var CANDLE_BODY_MIN_SPACING = 2;')
+                .replace('var CANDLE_WICK_W = 1.5;', 'var CANDLE_WICK_W = 1;')
+                .replace(
+                    'let bodyDev = Math.max(wickDev, Math.round(Math.floor(spacing * 0.7 * bodyScale) * dpr));\n  if ((bodyDev - wickDev) % 2 !== 0) bodyDev += 1;',
+                    'const slotDev = Math.round(spacing * dpr);\n  const maxBodyDev = slotDev - Math.max(1, Math.round(spacing * 0.2 * dpr));\n  let bodyDev = Math.max(wickDev, Math.min(maxBodyDev, Math.round(spacing * 0.8 * bodyScale * dpr)));\n  if ((bodyDev - wickDev) % 2 !== 0) bodyDev += bodyDev + 1 <= maxBodyDev ? 1 : -1;\n  bodyDev = Math.max(wickDev, bodyDev);',
+                )
                 .replace('var WHEEL_ZOOM_K = 4e-3;', 'var WHEEL_ZOOM_K = 1.4e-3;')
                 // Pinch (iPad): while the latest candle is on screen, zoom around the right edge like
                 // the mouse wheel does, instead of around the fingers. Anchored at the fingers, a
@@ -84,7 +93,7 @@ function chartZoom(): Plugin {
                 // Keep it to at most half of the chart, so there is room to project to the right.
                 .replace('const maxRo = visBars - (minVisible - 1);', 'const maxRo = Math.min(visBars - (minVisible - 1), Math.max(3, visBars * 0.5));')
                 .replace('const midX = (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,', 'const midX = this.pinchRight ? coords.width : (a.x + b.x) / 2;\n    this.deps.apply({\n      barSpacing,');
-            if (!out.includes('this.pinchRight ? coords.width') || !out.includes('visBars * 0.5')) this.warn('oc-chart-zoom: no se pudo ajustar el zoom de Vela');
+            if (!out.includes('this.pinchRight ? coords.width') || !out.includes('visBars * 0.5') || !out.includes('const slotDev')) this.warn('oc-chart-zoom: no se pudo ajustar el zoom de Vela');
             return out;
         },
     };
