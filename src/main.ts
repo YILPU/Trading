@@ -22,6 +22,7 @@ import { WORKSPACE_KEY } from './app/storage';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
 import { registerWatermarkLogo } from './app/watermark';
 import { installTouchMenuFix } from './app/touch-menus';
+import { installPixelSnap } from './app/pixel-snap';
 import { registerAlerts } from './alerts/alerts';
 import { registerIndicatorPicker } from './indicators/picker';
 import { registerEditor } from './pine/editor';
@@ -59,6 +60,7 @@ registerBackup();
 registerHistoryAutoload();
 registerWatermarkLogo();
 installTouchMenuFix();
+installPixelSnap();
 
 const mode = themeMode();
 document.documentElement.dataset.ocTheme = mode;
