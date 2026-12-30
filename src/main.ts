@@ -28,6 +28,7 @@ import { registerIndicatorPicker } from './indicators/picker';
 import { registerEditor } from './pine/editor';
 import { registerLibraryPanel } from './pine/library-panel';
 import { createSandboxedWorker } from './pine/sandbox';
+import { PooledEngine } from './pine/pool-engine';
 import { onRestoreNotice, registerScriptPersistence } from './pine/scripts';
 import { registerReplay } from './replay/replay';
 import { registerStrategyTester } from './strategy/tester';
@@ -93,8 +94,10 @@ const ws = new VelaWorkspace('#app', {
     // a sandboxed iframe (src/pine/sandbox.ts). One unit per language, so stopping a stuck
     // JavaScript script never takes the Pine scripts down with it.
     engines: {
-        pine: () => new PineWorkerEngine({ props: 'strategy', createWorker: () => createSandboxedWorker('pine') }),
-        'pinets-js': () => new PineWorkerEngine({ props: 'strategy', createWorker: () => createSandboxedWorker('pinets-js') }),
+        // One worker per indicator (pool of up to 4): the scripts run in parallel instead of
+        // one after another on a single core (src/pine/pool-engine.ts).
+        pine: () => new PooledEngine(() => new PineWorkerEngine({ props: 'strategy', createWorker: () => createSandboxedWorker('pine') })) as unknown as PineWorkerEngine,
+        'pinets-js': () => new PooledEngine(() => new PineWorkerEngine({ props: 'strategy', createWorker: () => createSandboxedWorker('pinets-js') })) as unknown as PineWorkerEngine,
     },
     defaultLanguage: 'pine',
     timeframes: ['1', '3', '5', '15', '30', '60', '120', '240', '360', '480', '720', 'D', '3D', 'W', 'M'],
